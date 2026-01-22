@@ -1,11 +1,11 @@
-// DeviceEmuFS.cpp - Proxy ES RM
+// Device_EmuFS.cpp - Proxy ES RM
 //   Written by Palapeli
 //
 // SPDX-License-Identifier: GPL-2.0-only
 
-#include "DeviceEmuES.hpp"
+#include "Device_EmuES.hpp"
 #include <Config.hpp>
-#include <DeviceStarling.hpp>
+#include <Device_Starling.hpp>
 #include <ES.hpp>
 #include <Log.hpp>
 #include <OS.hpp>
@@ -13,7 +13,7 @@
 #include <cstdio>
 #include <cstring>
 
-namespace DeviceEmuES
+namespace Device::EmuES
 {
 
 static bool s_useTitleCtx = false;
@@ -41,10 +41,11 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
     if (inCount >= 32 || outCount >= 32)
         return ES::ESError::Invalid;
 
-    // NULL any zero length vectors to prevent any accidental writes.
+    // Null any zero length vectors to prevent any accidental writes.
     for (u32 i = 0; i < inCount + outCount; i++) {
-        if (vec[i].len == 0)
+        if (vec[i].size == 0) {
             vec[i].data = nullptr;
+        }
     }
 
     switch (cmd) {
@@ -54,7 +55,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        if (vec[0].len != sizeof(u32) || !IsAligned(vec[0].data, 4)) {
+        if (vec[0].size != sizeof(u32) || !IsAligned(vec[0].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetDeviceID: Wrong device ID size or alignment"
@@ -71,7 +72,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        if (vec[0].len != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
+        if (vec[0].size != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "LaunchTitle: Wrong title ID size or alignment"
@@ -79,7 +80,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        if (vec[1].len != sizeof(ES::TicketView) ||
+        if (vec[1].size != sizeof(ES::TicketView) ||
             !IsAligned(vec[1].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
@@ -113,7 +114,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        if (vec[0].len != sizeof(u32) || !IsAligned(vec[0].data, 4)) {
+        if (vec[0].size != sizeof(u32) || !IsAligned(vec[0].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetOwnedTitlesCount: Wrong count vector size or alignment"
@@ -132,7 +133,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        if (vec[0].len != sizeof(u32) || !IsAligned(vec[0].data, 4)) {
+        if (vec[0].size != sizeof(u32) || !IsAligned(vec[0].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetTitlesCount: Wrong count vector size or alignment"
@@ -140,8 +141,9 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        return ES::s_instance->GetTitlesCount(reinterpret_cast<u32*>(vec[0].data
-        ));
+        return ES::s_instance->GetTitlesCount(
+            reinterpret_cast<u32*>(vec[0].data)
+        );
     }
 
     case ES::ESIoctl::GetTitles: {
@@ -150,7 +152,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        if (vec[0].len != sizeof(u32) || !IsAligned(vec[0].data, 4)) {
+        if (vec[0].size != sizeof(u32) || !IsAligned(vec[0].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetTitles: Wrong count vector size or alignment"
@@ -161,7 +163,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
         // u64 to prevent multiply overflow
         u64 count = *reinterpret_cast<u32*>(vec[0].data);
 
-        if (vec[1].len != count * sizeof(u64) || !IsAligned(vec[1].data, 4)) {
+        if (vec[1].size != count * sizeof(u64) || !IsAligned(vec[1].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetTitles: Wrong title ID vector size or alignment"
@@ -182,7 +184,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        if (vec[0].len != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
+        if (vec[0].size != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetTitleContentsCount: Wrong title ID size or alignment"
@@ -192,7 +194,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
 
         u64 titleID = *reinterpret_cast<u64*>(vec[0].data);
 
-        if (vec[1].len != sizeof(u32) || !IsAligned(vec[1].data, 4)) {
+        if (vec[1].size != sizeof(u32) || !IsAligned(vec[1].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetTitleContentsCount: Wrong count vector size or alignment"
@@ -211,7 +213,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        if (vec[0].len != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
+        if (vec[0].size != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetTitleContents: Wrong title ID size or alignment"
@@ -221,7 +223,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
 
         u64 titleID = *reinterpret_cast<u64*>(vec[0].data);
 
-        if (vec[1].len != sizeof(u32) || !IsAligned(vec[1].data, 4)) {
+        if (vec[1].size != sizeof(u32) || !IsAligned(vec[1].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetTitleContents: Wrong count vector size or alignment"
@@ -232,7 +234,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
         // u64 to prevent multiply overflow
         u64 count = *reinterpret_cast<u32*>(vec[1].data);
 
-        if (vec[2].len != count * sizeof(u32) || !IsAligned(vec[2].data, 4)) {
+        if (vec[2].size != count * sizeof(u32) || !IsAligned(vec[2].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetTitleContents: Wrong content vector size or alignment"
@@ -251,7 +253,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        if (vec[0].len != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
+        if (vec[0].size != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetNumTicketViews: Wrong title ID size or alignment"
@@ -261,7 +263,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
 
         u64 titleID = *reinterpret_cast<u64*>(vec[0].data);
 
-        if (vec[1].len != sizeof(u32) || !IsAligned(vec[1].data, 4)) {
+        if (vec[1].size != sizeof(u32) || !IsAligned(vec[1].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetNumTicketViews: Wrong count vector size or alignment"
@@ -280,7 +282,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        if (vec[0].len != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
+        if (vec[0].size != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetTicketViews: Wrong title ID size or alignment"
@@ -290,7 +292,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
 
         u64 titleID = *reinterpret_cast<u64*>(vec[0].data);
 
-        if (vec[1].len != sizeof(u32) || !IsAligned(vec[1].data, 4)) {
+        if (vec[1].size != sizeof(u32) || !IsAligned(vec[1].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetTicketViews: Wrong count vector size or alignment"
@@ -301,7 +303,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
         // u64 to prevent multiply overflow
         u64 count = *reinterpret_cast<u32*>(vec[1].data);
 
-        if (vec[2].len != count * sizeof(ES::TicketView) ||
+        if (vec[2].size != count * sizeof(ES::TicketView) ||
             !IsAligned(vec[2].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
@@ -321,7 +323,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        if (vec[0].len != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
+        if (vec[0].size != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetTMDViewSize: Wrong title ID size or alignment"
@@ -331,7 +333,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
 
         u64 titleID = *reinterpret_cast<u64*>(vec[0].data);
 
-        if (vec[1].len != sizeof(u32) || !IsAligned(vec[1].data, 4)) {
+        if (vec[1].size != sizeof(u32) || !IsAligned(vec[1].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetTMDViewSize: Wrong size vector size or alignment"
@@ -350,7 +352,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        if (vec[0].len != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
+        if (vec[0].size != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR, "GetTMDView: Wrong title ID size or alignment"
             );
@@ -365,7 +367,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
         }
 
         return ES::s_instance->GetTMDView(
-            titleID, reinterpret_cast<u32*>(vec[1].data), vec[1].len
+            titleID, reinterpret_cast<u32*>(vec[1].data), vec[1].size
         );
     }
 
@@ -377,8 +379,8 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
 
         ES::Ticket* ticket = nullptr;
 
-        if (vec[0].len != 0) {
-            if (vec[0].len != sizeof(ES::Ticket) ||
+        if (vec[0].size != 0) {
+            if (vec[0].size != sizeof(ES::Ticket) ||
                 !IsAligned(vec[0].data, 4)) {
                 PRINT(
                     IOS_EmuES, ERROR,
@@ -389,7 +391,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             ticket = reinterpret_cast<ES::Ticket*>(vec[0].data);
         }
 
-        if (vec[1].len != sizeof(ES::TicketView) ||
+        if (vec[1].size != sizeof(ES::TicketView) ||
             !IsAligned(vec[0].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
@@ -412,7 +414,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        if (vec[0].len != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
+        if (vec[0].size != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR, "GetDataDir: Wrong title ID size or alignment"
             );
@@ -421,7 +423,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
 
         u64 titleID = *reinterpret_cast<u64*>(vec[0].data);
 
-        if (vec[1].len != 30) {
+        if (vec[1].size != 30) {
             PRINT(IOS_EmuES, ERROR, "GetDataDir: Wrong path length");
             return ES::ESError::Invalid;
         }
@@ -437,7 +439,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        if (vec[0].len != 0x180 || !IsAligned(vec[0].data, 4)) {
+        if (vec[0].size != 0x180 || !IsAligned(vec[0].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR,
                 "GetDeviceCert: Wrong device cert size or alignment"
@@ -454,7 +456,7 @@ ReqIoctlv(ES::ESIoctl cmd, u32 inCount, u32 outCount, IOS::TVector* vec)
             return ES::ESError::Invalid;
         }
 
-        if (vec[0].len != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
+        if (vec[0].size != sizeof(u64) || !IsAligned(vec[0].data, 4)) {
             PRINT(
                 IOS_EmuES, ERROR, "GetTitleID: Wrong title ID size or alignment"
             );
@@ -516,4 +518,4 @@ s32 ThreadEntry([[maybe_unused]] void* arg)
     }
 }
 
-} // namespace DeviceEmuES
+} // namespace Device::EmuES

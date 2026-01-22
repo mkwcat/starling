@@ -5,33 +5,42 @@
 #ifdef TARGET_PPC
 
 #  if __has_builtin(__builtin_dcbst)
-#    define __dcbst(_ADDR) __builtin_dcbst(_ADDR)
+#    define __dcbst(_ADDR)                                                     \
+        __builtin_dcbst(reinterpret_cast<const void* const>(_ADDR))
 #  else
-#    define __dcbst(_ADDR) asm("dcbst 0, %0" ::"r"(_ADDR))
+#    define __dcbst(_ADDR)                                                     \
+        asm("dcbst %y0" ::"Z"(*reinterpret_cast<const u8*>(_ADDR)))
 #  endif
 
 #  if __has_builtin(__builtin_dcbf)
-#    define __dcbf(_ADDR) __builtin_dcbf(_ADDR)
+#    define __dcbf(_ADDR) __builtin_dcbf(reinterpret_cast<const void*>(_ADDR))
 #  else
-#    define __dcbf(_ADDR) asm("dcbf 0, %0" ::"r"(_ADDR))
+#    define __dcbf(_ADDR)                                                      \
+        asm("dcbf %y0" ::"Z"(*reinterpret_cast<const u8*>(_ADDR)))
 #  endif
 
 #  if __has_builtin(__builtin_dcbi)
-#    define __dcbi(_ADDR) __builtin_dcbi(_ADDR)
+#    define __dcbi(_ADDR)                                                      \
+        __builtin_dcbi(reinterpret_cast<const void* const>(_ADDR))
 #  else
-#    define __dcbi(_ADDR) asm("dcbi 0, %0" ::"r"(_ADDR))
+#    define __dcbi(_ADDR)                                                      \
+        asm("dcbi %y0" ::"Z"(*reinterpret_cast<const u8*>(_ADDR)))
 #  endif
 
 #  if __has_builtin(__builtin_dcbz)
-#    define __dcbz(_ADDR) __builtin_dcbz(_ADDR)
+#    define __dcbz(_ADDR)                                                      \
+        __builtin_dcbz(reinterpret_cast<const void* const>(_ADDR))
 #  else
-#    define __dcbz(_ADDR) asm("dcbz 0, %0" ::"r"(_ADDR))
+#    define __dcbz(_ADDR)                                                      \
+        asm("dcbz %y0" ::"Z"(*reinterpret_cast<const u8*>(_ADDR)))
 #  endif
 
 #  if __has_builtin(__builtin_icbi)
-#    define __icbi(_ADDR) __builtin_icbi(_ADDR)
+#    define __icbi(_ADDR)                                                      \
+        __builtin_icbi(reinterpret_cast<const void* const>(_ADDR))
 #  else
-#    define __icbi(_ADDR) asm("icbi 0, %0" ::"r"(_ADDR))
+#    define __icbi(_ADDR)                                                      \
+        asm("icbi %y0" ::"Z"(*reinterpret_cast<const u8*>(_ADDR)))
 #  endif
 
 #endif
@@ -66,6 +75,8 @@ void DCInvalidate(T& val)
 #ifdef TARGET_PPC
 
 void ICInvalidate(void* start, u32 size);
+
+void FlushEntireCache(bool interrupts);
 
 #endif
 

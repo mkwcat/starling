@@ -1,6 +1,7 @@
 #include <Util.h>
 #include <algorithm>
 #include <cassert>
+#include <cctype>
 #include <string.h>
 
 constexpr u32 ReadShorts(u16*& src)

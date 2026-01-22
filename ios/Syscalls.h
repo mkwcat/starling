@@ -60,12 +60,12 @@ s32 IOS_Free(s32 heap, void* ptr);
  * IPC (Inter-process communication)
  */
 
-typedef struct {
+typedef struct IOVector {
     void* data;
-    u32 len;
+    u32 size;
 } IOVector;
 
-typedef struct {
+typedef struct IOSRequest {
     u32 cmd;
     s32 result;
 

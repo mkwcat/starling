@@ -11,6 +11,10 @@ extern "C" {
 
 #include "FAT.h"
 
+#ifdef __cplusplus
+namespace FAT {
+	#endif
+
 /* Status of Disk Functions */
 typedef BYTE	DSTATUS;
 
@@ -75,6 +79,7 @@ void* ff_memcpy(void* dst, const void* src, UINT len);
 #define ATA_GET_SN			22	/* Get serial number */
 
 #ifdef __cplusplus
+} // namespace FAT
 }
 #endif
 

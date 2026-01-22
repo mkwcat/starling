@@ -198,11 +198,10 @@ static GlobalPosition GetGlobalPanePos(nw4r::lyt::Pane* pane)
 
     return {
         .position = position,
-        .size =
-            {
-                .width = sizeVec1.x,
-                .height = sizeVec1.y,
-            },
+        .size = {
+            .width = sizeVec1.x,
+            .height = sizeVec1.y,
+        },
     };
 }
 
@@ -250,9 +249,7 @@ void System::Run()
             ConfigureVideo(false);
         }
 
-        GXColor color = {
-            .rgba = 0xA9A9A900,
-        };
+        GXColor color = {0xA9, 0xA9, 0xA9, 0x00};
         GXSetCopyClear(color, 0xFFFFFF);
         GXSetZMode(1, 7, 1);
 
@@ -749,6 +746,17 @@ GXRenderModeObj System::GetRenderMode()
     }
 
     return rmode;
+}
+
+void ShutdownForApploader()
+{
+    __OSUnRegisterStateEvent();
+
+    OSDisableScheduler();
+    __OSShutdownDevices(6);
+    OSEnableScheduler();
+
+    OSDisableInterrupts();
 }
 
 } // namespace Channel

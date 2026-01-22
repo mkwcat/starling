@@ -6,9 +6,13 @@
 
 #include <Types.h>
 #include <assert.h>
-#include <ctype.h>
 #include <string.h>
 #include <strings.h>
+
+#ifdef __cplusplus
+#  include <cassert>
+#  include <cstring>
+#endif
 
 #define PRAGMA(...) _Pragma(#__VA_ARGS__)
 
@@ -118,8 +122,6 @@ constexpr bool IsAligned(T addr, unsigned int align)
 {
     return !((u32) addr & (align - 1));
 }
-
-typedef unsigned int size_t;
 
 template <class T1, class T2>
 constexpr bool CheckBounds(T1 bounds, size_t boundLen, T2 buffer, size_t len)

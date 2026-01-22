@@ -26,7 +26,7 @@ public:
     bool IsInserted(u32 devId);
     bool IsMounted(u32 devId);
     void SetError(u32 devId);
-    FATFS* GetFilesystem(u32 devId);
+    FAT::FATFS* GetFilesystem(u32 devId);
     void ForceUpdate();
 
     static constexpr u32 DRVToDevID(u32 drv)
@@ -57,7 +57,7 @@ private:
     static s32 ThreadEntry(void* arg);
 
     struct DeviceHandle {
-        FATFS fs;
+        FAT::FATFS fs;
         std::variant<std::monostate, SDCard, USBStorage> disk;
         bool enabled;
         bool inserted;
@@ -90,5 +90,5 @@ private:
 
     bool m_logEnabled = false;
     u32 m_logDevice = DeviceCount;
-    FIL m_logFile = {};
+    FAT::FIL m_logFile = {};
 };

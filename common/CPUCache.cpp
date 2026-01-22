@@ -11,61 +11,74 @@ namespace CPUCache
 
 void DCStore(const void* start, size_t size)
 {
-    if (size == 0) {
-        return;
+    for (std::size_t address = reinterpret_cast<std::size_t>(start),
+                     end = address + AlignUp(size, 32);
+         address != end; address += 0x20) {
+        __dcbst(address);
     }
-    size_t address = reinterpret_cast<size_t>(start);
-    size = AlignUp(size, 0x20);
-    do {
-        asm("dcbst %y0" : : "Z"(*reinterpret_cast<u8*>(address)));
-        address += 0x20;
-        size -= 0x20;
-    } while (size > 0);
     asm("sync");
 }
 
 void DCFlush(const void* start, size_t size)
 {
-    if (size == 0) {
-        return;
+    for (std::size_t address = reinterpret_cast<std::size_t>(start),
+                     end = address + AlignUp(size, 32);
+         address != end; address += 0x20) {
+        __dcbf(address);
     }
-    size_t address = reinterpret_cast<size_t>(start);
-    size = AlignUp(size, 0x20);
-    do {
-        asm("dcbf %y0" : : "Z"(*reinterpret_cast<u8*>(address)));
-        address += 0x20;
-        size -= 0x20;
-    } while (size > 0);
     asm("sync");
 }
 
 void DCInvalidate(void* start, size_t size)
 {
-    if (size == 0) {
-        return;
+    for (std::size_t address = reinterpret_cast<std::size_t>(start),
+                     end = address + AlignUp(size, 32);
+         address != end; address += 0x20) {
+        __dcbi(address);
     }
-    size_t address = reinterpret_cast<size_t>(start);
-    size = AlignUp(size, 0x20);
-    do {
-        asm("dcbi %y0" : : "Z"(*reinterpret_cast<u8*>(address)));
-        address += 0x20;
-        size -= 0x20;
-    } while (size > 0);
 }
 
 void ICInvalidate(void* start, size_t size)
 {
-    if (size == 0) {
-        return;
-    }
-    size_t address = reinterpret_cast<size_t>(start);
-    size = AlignUp(size, 0x20);
-    do {
-        asm("icbi %y0" : : "Z"(*reinterpret_cast<u8*>(address)));
+    for (std::size_t address = reinterpret_cast<std::size_t>(start),
+                     end = address + AlignUp(size, 32);
+         address != end; address += 0x20) {
+        __icbi(address);
         address += 0x20;
-        size -= 0x20;
-    } while (size > 0);
+    }
     asm("sync; isync");
+}
+
+void FlushEntireCache(bool interrupts)
+{
+    asm volatile(
+        "mfspr   4, 1008;" // HID0
+        "ori     0, 4, (1 << 31 >> 25);" // HID0.DCFA
+        "mtspr   1008, 0;" // HID0
+        "isync;"
+
+        // Flush the entire L1 data cache by filling up all 8 ways of 128 sets
+        "li      0, 128 * 8;"
+        "mtctr   0;"
+        "lis     5, 0x8000;"
+        "subi    5, 5, 32;"
+
+        "lwzu    0, 32(5);"
+        "dcbst   0, 5;"
+        "bdnz+   (-0x8);"
+
+        "ori     0, 4, (1 << 31 >> 20);" // Enable icache flash invalidate
+                                         // (ICFI)
+        "mtspr   1008, 0;" // HID0
+
+        // Restore interrupts
+        "mfmsr   4;"
+        "rlwimi  4, %0, 15, 16, 16;"
+        "mtmsr   4;"
+        :
+        : "r"(interrupts)
+        : "r0", "r4", "r5", "ctr"
+    );
 }
 
 #else

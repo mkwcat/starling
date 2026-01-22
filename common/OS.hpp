@@ -68,7 +68,14 @@ public:
         assert(ret == IOS_ERROR_OK);
     }
 
-    void Send(const T& msg)
+    void Send(T msg)
+        requires(QueueConvertible<T>)
+    {
+        const s32 ret = IOS_SendMessage(m_id, std::bit_cast<u32>(msg), 0);
+        assert(ret == IOS_ERROR_OK);
+    }
+
+    void Send(T msg)
         requires(!QueueConvertible<T>)
     {
         const s32 ret =
@@ -76,11 +83,14 @@ public:
         assert(ret == IOS_ERROR_OK);
     }
 
-    void Send(T msg)
+    T Receive()
         requires(QueueConvertible<T>)
     {
-        const s32 ret = IOS_SendMessage(m_id, std::bit_cast<u32>(msg), 0);
+        u32 msgV;
+        const s32 ret = IOS_ReceiveMessage(m_id, &msgV, 0);
         assert(ret == IOS_ERROR_OK);
+
+        return std::bit_cast<T>(msgV);
     }
 
     T Receive()
@@ -98,14 +108,48 @@ public:
         return out;
     }
 
-    T Receive()
+    bool TryReceive(T& out)
         requires(QueueConvertible<T>)
     {
         u32 msgV;
-        const s32 ret = IOS_ReceiveMessage(m_id, &msgV, 0);
-        assert(ret == IOS_ERROR_OK);
+        const s32 ret = IOS_ReceiveMessage(m_id, &msgV, 1);
+        if (ret == IOS_ERROR_OK) {
+            out = std::bit_cast<T>(msgV);
+        }
+        return ret == IOS_ERROR_OK;
+    }
 
-        return std::bit_cast<T>(msgV);
+    bool TryReceive()
+        requires(QueueConvertible<T>)
+    {
+        u32 msgV;
+        const s32 ret = IOS_ReceiveMessage(m_id, &msgV, 1);
+        return ret == IOS_ERROR_OK;
+    }
+
+    bool TryReceive(T& out)
+        requires(!QueueConvertible<T>)
+    {
+        u32 msgV;
+        const s32 ret = IOS_ReceiveMessage(m_id, &msgV, 1);
+        if (ret == IOS_ERROR_OK) {
+            T* ptr = reinterpret_cast<T*>(msgV);
+            out = *ptr;
+            delete ptr;
+        }
+        return ret == IOS_ERROR_OK;
+    }
+
+    bool TryReceive()
+        requires(!QueueConvertible<T>)
+    {
+        u32 msgV;
+        const s32 ret = IOS_ReceiveMessage(m_id, &msgV, 1);
+        if (ret == IOS_ERROR_OK) {
+            T* ptr = reinterpret_cast<T*>(msgV);
+            delete ptr;
+        }
+        return ret == IOS_ERROR_OK;
     }
 
     s32 GetID() const
@@ -143,6 +187,11 @@ public:
     void Lock()
     {
         m_queue.Receive();
+    }
+
+    bool TryLock()
+    {
+        return m_queue.TryReceive();
     }
 
     void Unlock()

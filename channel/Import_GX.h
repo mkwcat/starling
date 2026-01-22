@@ -4,13 +4,7 @@
 #include <Util.h>
 
 typedef struct {
-    union {
-        struct {
-            u8 r, g, b, a;
-        };
-
-        u32 rgba;
-    };
+    u8 r, g, b, a;
 } GXColor;
 
 typedef struct {

@@ -216,17 +216,17 @@ USB::USBError USB::CtrlMsg(
         IOS::IVector<2> vec;
         IOS_FlushDCache(data, length);
         vec.in[0].data = msg;
-        vec.in[0].len = sizeof(Input);
+        vec.in[0].size = sizeof(Input);
         vec.in[1].data = data;
-        vec.in[1].len = length;
+        vec.in[1].size = length;
         ret = m_ven.Ioctlv(USBv5Ioctl::CtrlTransfer, vec);
     } else {
         IOS::IOVector<1, 1> vec;
         IOS_FlushDCache(data, length);
         vec.in[0].data = msg;
-        vec.in[0].len = sizeof(Input);
+        vec.in[0].size = sizeof(Input);
         vec.out[0].data = data;
-        vec.out[0].len = length;
+        vec.out[0].size = length;
         ret = m_ven.Ioctlv(USBv5Ioctl::CtrlTransfer, vec);
     }
 
@@ -280,17 +280,17 @@ USB::USBError USB::IntrBulkMsg(
         IOS::IVector<2> vec;
         IOS_FlushDCache(data, length);
         vec.in[0].data = msg;
-        vec.in[0].len = sizeof(Input);
+        vec.in[0].size = sizeof(Input);
         vec.in[1].data = data;
-        vec.in[1].len = length;
+        vec.in[1].size = length;
         ret = m_ven.Ioctlv(ioctl, vec);
     } else {
         IOS::IOVector<1, 1> vec;
         IOS_FlushDCache(data, length);
         vec.in[0].data = msg;
-        vec.in[0].len = sizeof(Input);
+        vec.in[0].size = sizeof(Input);
         vec.out[0].data = data;
-        vec.out[0].len = length;
+        vec.out[0].size = length;
         ret = m_ven.Ioctlv(ioctl, vec);
     }
 

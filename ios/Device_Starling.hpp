@@ -1,4 +1,4 @@
-// DeviceStarling.hpp - IOS event resource manager
+// Device_Starling.hpp - IOS event resource manager
 //   Written by Palapeli
 //
 // SPDX-License-Identifier: GPL-2.0-only
@@ -11,13 +11,16 @@
 #include <Types.h>
 #include <variant>
 
-class DeviceStarling
+namespace Device
+{
+
+class Starling
 {
 public:
     /**
-     * DeviceStarling constructor.
+     * Device::Starling constructor.
      */
-    DeviceStarling();
+    Starling();
 
     /**
      * Start the resource manager loop.
@@ -51,7 +54,7 @@ protected:
         // Data is freed after sending.
         std::variant<
             std::monostate, DeviceStarlingTypes::CommandData, const void*,
-            FILINFO>
+            FAT::FILINFO>
             data;
     };
 
@@ -62,3 +65,5 @@ protected:
     bool m_opened = false;
     bool m_commandRequested = false;
 };
+
+} // namespace Device

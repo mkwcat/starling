@@ -7,9 +7,9 @@
 // - https://github.com/devkitPro/libogc/blob/master/libogc/wiisd.c
 
 #include "SDCard.hpp"
+#include <IOS.hpp>
 #include <Log.hpp>
 #include <Syscalls.h>
-#include <IOS.hpp>
 #include <algorithm>
 #include <stdalign.h>
 #include <string.h>
@@ -227,15 +227,15 @@ bool SDCard::SendCommand(
         alignas(0x20) IOVector vec[] = {
             {
                 .data = &request,
-                .len = sizeof(request),
+                .size = sizeof(request),
             },
             {
                 .data = buffer,
-                .len = blockCount * blockSize,
+                .size = blockCount * blockSize,
             },
             {
                 .data = out,
-                .len = sizeof(out),
+                .size = sizeof(out),
             },
         };
         if (IOS_Ioctlv(m_fd, IOCTLV_SEND_COMMAND, 2, 1, vec) < 0) {

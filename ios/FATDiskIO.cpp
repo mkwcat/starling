@@ -11,6 +11,9 @@
 #include <limits>
 #include <tuple>
 
+namespace FAT
+{
+
 DSTATUS disk_status(BYTE pdrv)
 {
     auto devId = DiskManager::s_instance->DRVToDevID(pdrv);
@@ -186,3 +189,5 @@ void* ff_memcpy(void* dst, const void* src, UINT len)
     }
     return dst;
 }
+
+} // namespace FAT

@@ -5,15 +5,19 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
+#  include <cstddef>
+#  include <cstdint>
+
 extern "C" {
 #endif
 
 typedef unsigned char u8;
 typedef unsigned short u16;
-typedef unsigned int u32;
+typedef size_t u32;
 typedef unsigned long long u64;
 
 typedef signed char s8;
@@ -66,4 +70,12 @@ enum {
 
 #ifdef __cplusplus
 }
+#endif
+
+#ifdef __cplusplus
+
+class Empty
+{
+};
+
 #endif

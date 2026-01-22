@@ -100,12 +100,12 @@ bool StarlingIOS::BootstrapEntry()
 
     alignas(0x20) IOS::IOVector<1, 2> vectors = {};
     vectors.in[0].data = nullptr;
-    vectors.in[0].len = 0;
+    vectors.in[0].size = 0;
     vectors.out[0].data = reinterpret_cast<void*>(0xFFFE0028);
-    vectors.out[0].len = 0;
+    vectors.out[0].size = 0;
     // Unused vector utilized for cache safety
     vectors.out[1].data = reinterpret_cast<void*>(0x80000000);
-    vectors.out[1].len = 0x20;
+    vectors.out[1].size = 0x20;
 
     // IOS_Ioctlv should never return an error if the exploit succeeded
     if (sha.Ioctlv(SHA::SHAIoctl::INIT, vectors) < 0) {

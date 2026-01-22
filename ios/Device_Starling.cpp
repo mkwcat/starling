@@ -1,9 +1,9 @@
-// DeviceStarling.cpp - Starling IOS resource manager
+// Device_Starling.cpp - Starling IOS resource manager
 //   Written by Palapeli
 //
 // SPDX-License-Identifier: GPL-2.0-only
 
-#include "DeviceStarling.hpp"
+#include "Device_Starling.hpp"
 #include <DiskManager.hpp>
 #include <Kernel.hpp>
 #include <Log.hpp>
@@ -13,10 +13,13 @@
 #include <cassert>
 #include <cstring>
 
+namespace Device
+{
+
 /**
- * DeviceStarling constructor.
+ * Device::Starling constructor.
  */
-DeviceStarling::DeviceStarling()
+Device::Starling::Starling()
 {
     s32 ret = IOS_RegisterResourceManager(
         DeviceStarlingTypes::RM_PATH, m_ipcQueue.GetID()
@@ -27,7 +30,7 @@ DeviceStarling::DeviceStarling()
 /**
  * Notify the loader that a disk was inserted.
  */
-void DeviceStarling::InsertDisk(u32 diskId)
+void Starling::InsertDisk(u32 diskId)
 {
     // Notify the loader that the disk was inserted and select it.
     m_commandQueue.Send({
@@ -47,17 +50,17 @@ void DeviceStarling::InsertDisk(u32 diskId)
         strncpy(scanDir, s_scanDirs[i], sizeof(scanDir));
         scanDir[0] = '0' + drv;
 
-        DIR dir;
-        auto fret = f_opendir(&dir, scanDir);
-        if (fret != FR_OK) {
+        FAT::DIR dir;
+        auto fret = FAT::f_opendir(&dir, scanDir);
+        if (fret != FAT::FR_OK) {
             PRINT(IOS, INFO, "Couldn't open '%s'", scanDir, fret);
             continue;
         }
 
         PRINT(IOS, INFO, "Scanning '%s'", scanDir);
 
-        FILINFO info;
-        while ((fret = f_readdir(&dir, &info)) == FR_OK) {
+        FAT::FILINFO info;
+        while ((fret = f_readdir(&dir, &info)) == FAT::FR_OK) {
             if (!StrNoCaseEndsWith(info.fname, ".xml")) {
                 continue;
             }
@@ -76,7 +79,7 @@ static constexpr s32 NO_REPLY = -99;
 /**
  * Handle IOCTL request from the loader.
  */
-s32 DeviceStarling::HandleIoctl(IOS::Request* request)
+s32 Starling::HandleIoctl(IOS::Request* request)
 {
     auto command = DeviceStarlingTypes::Ioctl(request->ioctl.cmd);
 
@@ -123,7 +126,7 @@ s32 DeviceStarling::HandleIoctl(IOS::Request* request)
 /**
  * Handle IPC request from the loader.
  */
-s32 DeviceStarling::HandleRequest(IOS::Request* request)
+s32 Starling::HandleRequest(IOS::Request* request)
 {
     switch (request->cmd) {
     case IOS::Cmd::OPEN: {
@@ -172,7 +175,7 @@ s32 DeviceStarling::HandleRequest(IOS::Request* request)
 /**
  * Start the resource manager loop.
  */
-void DeviceStarling::Run()
+void Starling::Run()
 {
     while (true) {
         IOS::Request* request = m_ipcQueue.Receive();
@@ -183,3 +186,5 @@ void DeviceStarling::Run()
         }
     }
 }
+
+} // namespace Device

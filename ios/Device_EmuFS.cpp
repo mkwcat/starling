@@ -1,11 +1,11 @@
-// DeviceEmuFS.cpp - Emulated IOS filesystem RM
+// Device_EmuFS.cpp - Emulated IOS filesystem RM
 //   Written by Palapeli
 //
 // SPDX-License-Identifier: GPL-2.0-only
 
-#include "DeviceEmuFS.hpp"
+#include "Device_EmuFS.hpp"
 #include <Config.hpp>
-#include <DeviceStarling.hpp>
+#include <Device_Starling.hpp>
 #include <FAT.h>
 #include <IOS.hpp>
 #include <ISFSTypes.hpp>
@@ -20,6 +20,9 @@
 #include <cstring>
 #include <new>
 #include <variant>
+
+namespace
+{
 
 // Must be single path depth
 #define EMUFS_MOUNT_POINT "/mnt"
@@ -39,8 +42,8 @@ constexpr const char* MOUNT_POINTS[] = {
     EMUFS_USB4, EMUFS_USB5, EMUFS_USB6, EMUFS_USB7,
 };
 
-static char s_efsPath[ISFS::EMUFS_MAX_PATH_LENGTH];
-static char s_efsPath2[ISFS::EMUFS_MAX_PATH_LENGTH];
+char s_efsPath[ISFS::EMUFS_MAX_PATH_LENGTH];
+char s_efsPath2[ISFS::EMUFS_MAX_PATH_LENGTH];
 
 class EmuFSHandle
 {
@@ -102,14 +105,14 @@ public:
     {
         return m_inUse && !m_isManager &&
                (std::holds_alternative<ISFSFileHandle>(m_file) ||
-                std::holds_alternative<FIL>(m_file));
+                std::holds_alternative<FAT::FIL>(m_file));
     }
 
     bool IsValidDirectory() const
     {
         return m_inUse && !m_isManager &&
                (std::holds_alternative<ISFSReadDirCacheHandle>(m_file) ||
-                std::holds_alternative<DIR>(m_file));
+                std::holds_alternative<FAT::DIR>(m_file));
     }
 
     static s32 RegisterProxyHandle(const char* path);
@@ -142,12 +145,13 @@ public:
         u32 m_offset;
     };
 
-    std::variant<ISFSFileHandle, ISFSReadDirCacheHandle, FIL, DIR> m_file;
+    std::variant<ISFSFileHandle, ISFSReadDirCacheHandle, FAT::FIL, FAT::DIR>
+        m_file;
 };
 
-static std::array<EmuFSHandle, ISFS::MAX_OPEN_COUNT> s_handles;
+std::array<EmuFSHandle, ISFS::MAX_OPEN_COUNT> s_handles;
 
-static s32 IOS_OpenAsUid(const char* path, u32 mode, u32 uid, u16 gid)
+s32 IOS_OpenAsUid(const char* path, u32 mode, u32 uid, u16 gid)
 {
     s32 pid = IOS_GetProcessId();
     ASSERT(pid >= 0);
@@ -176,53 +180,53 @@ static s32 IOS_OpenAsUid(const char* path, u32 mode, u32 uid, u16 gid)
     return fd;
 }
 
-static s32 FResultToISFSError(FRESULT fresult)
+s32 TranslateError(FAT::FRESULT fresult)
 {
     switch (fresult) {
-    case FR_OK:
+    case FAT::FR_OK:
         return ISFS::ISFSError::OK;
 
-    case FR_INVALID_NAME:
-    case FR_INVALID_DRIVE:
-    case FR_INVALID_PARAMETER:
-    case FR_INVALID_OBJECT:
+    case FAT::FR_INVALID_NAME:
+    case FAT::FR_INVALID_DRIVE:
+    case FAT::FR_INVALID_PARAMETER:
+    case FAT::FR_INVALID_OBJECT:
         return ISFS::ISFSError::INVALID;
 
-    case FR_DISK_ERR:
-    case FR_INT_ERR:
-    case FR_NO_FILESYSTEM:
+    case FAT::FR_DISK_ERR:
+    case FAT::FR_INT_ERR:
+    case FAT::FR_NO_FILESYSTEM:
         return ISFS::ISFSError::CORRUPT;
 
-    case FR_NOT_READY:
-    case FR_NOT_ENABLED:
+    case FAT::FR_NOT_READY:
+    case FAT::FR_NOT_ENABLED:
         return ISFS::ISFSError::NOT_READY;
 
-    case FR_NO_FILE:
-    case FR_NO_PATH:
+    case FAT::FR_NO_FILE:
+    case FAT::FR_NO_PATH:
         return ISFS::ISFSError::NOT_FOUND;
 
-    case FR_DENIED:
-    case FR_WRITE_PROTECTED:
+    case FAT::FR_DENIED:
+    case FAT::FR_WRITE_PROTECTED:
         return ISFS::ISFSError::ACCESS_DENIED;
 
-    case FR_EXIST:
+    case FAT::FR_EXIST:
         return ISFS::ISFSError::ALREADY_EXISTS;
 
-    case FR_LOCKED:
+    case FAT::FR_LOCKED:
         return ISFS::ISFSError::LOCKED;
 
-    case FR_TOO_MANY_OPEN_FILES:
+    case FAT::FR_TOO_MANY_OPEN_FILES:
         return ISFS::ISFSError::MAX_HANDLES_OPEN;
 
-    case FR_MKFS_ABORTED:
-    case FR_NOT_ENOUGH_CORE:
-    case FR_TIMEOUT:
+    case FAT::FR_MKFS_ABORTED:
+    case FAT::FR_NOT_ENOUGH_CORE:
+    case FAT::FR_TIMEOUT:
     default:
         return ISFS::ISFSError::UNKNOWN;
     }
 }
 
-static u32 ISFSModeToFileMode(u32 mode)
+u32 ISFSModeToFileMode(u32 mode)
 {
     u32 out = 0;
 
@@ -352,7 +356,7 @@ s32 EmuFSHandle::TryCloseProxyHandle(const char* path)
  * Gets the number of characters in a string, excluding the null terminator, up
  * to maxLength characters.
  */
-static size_t strnlen(const char* str, size_t max)
+size_t StringNLength(const char* str, size_t max)
 {
     size_t i;
     for (i = 0; i < max && str[i]; i++)
@@ -363,7 +367,7 @@ static size_t strnlen(const char* str, size_t max)
 /**
  * Compare an element in a path up to the null terminator or a separator.
  */
-static s32 PathElementCompare(const char* str1, const char* str2)
+s32 PathElementCompare(const char* str1, const char* str2)
 {
     ASSERT(str1 != nullptr && str2 != nullptr);
 
@@ -384,7 +388,7 @@ static s32 PathElementCompare(const char* str1, const char* str2)
 /**
  * Checks if an ISFS path is valid.
  */
-static bool IsISFSPathValid(const char* path, bool enforceNameLength = true)
+bool IsISFSPathValid(const char* path, bool enforceNameLength = true)
 {
     if (path == nullptr) {
         return false;
@@ -438,7 +442,7 @@ static bool IsISFSPathValid(const char* path, bool enforceNameLength = true)
 /**
  * Checks if an EmuFS path is valid.
  */
-static bool IsEmuFSPathValid(const char* path)
+bool IsEmuFSPathValid(const char* path)
 {
     if (path == nullptr) {
         return false;
@@ -448,30 +452,15 @@ static bool IsEmuFSPathValid(const char* path)
         return false;
     }
 
-    return strnlen(path, ISFS::EMUFS_MAX_PATH_LENGTH) <
+    return StringNLength(path, ISFS::EMUFS_MAX_PATH_LENGTH) <
            ISFS::EMUFS_MAX_PATH_LENGTH;
-}
-
-/**
- * Checks if a path is redirected somewhere else by the frontend.
- */
-bool DeviceEmuFS::IsPathReplaced(const char* isfsPath)
-{
-    // Note this function is called by an external process so we can't do any
-    // I/O
-
-    if (PathElementCompare(isfsPath + 1, EMUFS_MOUNT_POINT + 1) == 0) {
-        return true;
-    }
-
-    return Config::s_instance->IsISFSPathReplaced(isfsPath);
 }
 
 /**
  * Get the FATFS path from an ISFS path.
  * @returns True if an external path was found, false if ISFS.
  */
-static bool GetFATFSPath(
+bool GetFATFSPath(
     const char* isfsPath, char* efsOut, u32 outLen,
     [[maybe_unused]] bool redirect = true
 )
@@ -483,7 +472,7 @@ static bool GetFATFSPath(
     efsOut[0] = 0;
 
     // Translate ex. /mnt/sd/file.bin to 0:/file.bin
-    if (PathElementCompare(isfsPath + 1, EMUFS_MOUNT_POINT + 1) == 0) {
+    if (PathElementCompare(isfsPath + 1, &EMUFS_MOUNT_POINT[1]) == 0) {
         const char* mnt = isfsPath + sizeof(EMUFS_MOUNT_POINT);
         char drive = 0;
 
@@ -606,8 +595,8 @@ s32 EmuFSHandle::OpenFile(
         m_isManager = true;
         m_inUse = true;
 
-        new (&m_resource
-        ) IOS::ResourceCtrl<ISFS::ISFSIoctl>(IOS_OpenAsUid(path, mode, uid, gid)
+        new (&m_resource) IOS::ResourceCtrl<ISFS::ISFSIoctl>(
+            IOS_OpenAsUid(path, mode, uid, gid)
         );
 
         return m_resource.GetFd();
@@ -644,16 +633,17 @@ s32 EmuFSHandle::OpenFile(
     }
 
     // Open a file on the external filesystem
-    m_file = FIL();
-    FIL* fil = &std::get<FIL>(m_file);
+    m_file = FAT::FIL();
+    FAT::FIL* fil = &std::get<FAT::FIL>(m_file);
 
-    const FRESULT fresult = f_open(fil, s_efsPath, ISFSModeToFileMode(mode));
-    if (fresult != FR_OK) {
+    const FAT::FRESULT fresult =
+        FAT::f_open(fil, s_efsPath, ISFSModeToFileMode(mode));
+    if (fresult != FAT::FR_OK) {
         PRINT(
             IOS_EmuFS, ERROR, "Failed to open file '%s' error: %d", s_efsPath,
             fresult
         );
-        return FResultToISFSError(fresult);
+        return TranslateError(fresult);
     }
 
     m_isManager = false;
@@ -680,16 +670,16 @@ s32 EmuFSHandle::DirectDirOpen(const char* path)
         return ISFS::ISFSError::NOT_FOUND;
     }
 
-    m_file = DIR();
-    DIR* dir = &std::get<DIR>(m_file);
+    m_file = FAT::DIR();
+    FAT::DIR* dir = &std::get<FAT::DIR>(m_file);
 
-    const FRESULT fresult = f_opendir(dir, s_efsPath);
-    if (fresult != FR_OK) {
+    const FAT::FRESULT fresult = FAT::f_opendir(dir, s_efsPath);
+    if (fresult != FAT::FR_OK) {
         PRINT(
             IOS_EmuFS, ERROR, "Failed to open dir '%s' error: %d", s_efsPath,
             fresult
         );
-        return FResultToISFSError(fresult);
+        return TranslateError(fresult);
     }
 
     m_inUse = true;
@@ -716,16 +706,16 @@ s32 EmuFSHandle::Close()
     }
 
     if (IsValidFile() && IsProxy()) {
-        FIL* fil = &std::get<FIL>(m_file);
+        FAT::FIL* fil = &std::get<FAT::FIL>(m_file);
         if (fil == nullptr) {
             return CloseBackend();
         }
 
         // Leave the file open for caching purposes if it's a proxy file
-        const FRESULT fresult = f_sync(fil);
-        if (fresult != FR_OK) {
+        const FAT::FRESULT fresult = FAT::f_sync(fil);
+        if (fresult != FAT::FR_OK) {
             PRINT(IOS_EmuFS, ERROR, "Failed to sync file, error: %d", fresult);
-            return FResultToISFSError(fresult);
+            return TranslateError(fresult);
         }
 
         return ISFS::ISFSError::OK;
@@ -759,23 +749,24 @@ s32 EmuFSHandle::CloseBackend()
         }
     } else if (std::holds_alternative<ISFSReadDirCacheHandle>(m_file)) {
         delete[] std::get<ISFSReadDirCacheHandle>(m_file).m_buffer;
-    } else if (std::holds_alternative<FIL>(m_file)) {
-        const FRESULT fresult = f_close(&std::get<FIL>(m_file));
-        if (fresult != FR_OK) {
+    } else if (std::holds_alternative<FAT::FIL>(m_file)) {
+        const FAT::FRESULT fresult = FAT::f_close(&std::get<FAT::FIL>(m_file));
+        if (fresult != FAT::FR_OK) {
             PRINT(
                 IOS_EmuFS, ERROR, "Failed to close backend file, error: %d",
                 fresult
             );
-            return FResultToISFSError(fresult);
+            return TranslateError(fresult);
         }
-    } else if (std::holds_alternative<DIR>(m_file)) {
-        const FRESULT fresult = f_closedir(&std::get<DIR>(m_file));
-        if (fresult != FR_OK) {
+    } else if (std::holds_alternative<FAT::DIR>(m_file)) {
+        const FAT::FRESULT fresult =
+            FAT::f_closedir(&std::get<FAT::DIR>(m_file));
+        if (fresult != FAT::FR_OK) {
             PRINT(
                 IOS_EmuFS, ERROR,
                 "Failed to close backend directory, error: %d", fresult
             );
-            return FResultToISFSError(fresult);
+            return TranslateError(fresult);
         }
 
     } else {
@@ -807,17 +798,17 @@ s32 EmuFSHandle::Read(void* data, u32 len)
         return ISFS::ISFSError::OK;
     }
 
-    u32 bytesRead;
-    if (std::holds_alternative<FIL>(m_file)) {
-        const FRESULT fresult =
-            f_read(&std::get<FIL>(m_file), data, len, &bytesRead);
-        if (fresult != FR_OK) {
+    FAT::UINT bytesRead;
+    if (std::holds_alternative<FAT::FIL>(m_file)) {
+        const FAT::FRESULT fresult =
+            FAT::f_read(&std::get<FAT::FIL>(m_file), data, len, &bytesRead);
+        if (fresult != FAT::FR_OK) {
             PRINT(
                 IOS_EmuFS, ERROR,
                 "Failed to read %u bytes from handle %d, error: %d", len, m_fd,
                 fresult
             );
-            return FResultToISFSError(fresult);
+            return TranslateError(fresult);
         }
     } else if (std::holds_alternative<ISFSFileHandle>(m_file)) {
         const s32 ret = m_resource.Read(data, len);
@@ -850,17 +841,17 @@ s32 EmuFSHandle::Write(const void* data, u32 len)
         return ISFS::ISFSError::OK;
     }
 
-    u32 bytesWrote;
-    if (std::holds_alternative<FIL>(m_file)) {
-        const FRESULT fresult =
-            f_write(&std::get<FIL>(m_file), data, len, &bytesWrote);
-        if (fresult != FR_OK) {
+    FAT::UINT bytesWrote;
+    if (std::holds_alternative<FAT::FIL>(m_file)) {
+        const FAT::FRESULT fresult =
+            FAT::f_write(&std::get<FAT::FIL>(m_file), data, len, &bytesWrote);
+        if (fresult != FAT::FR_OK) {
             PRINT(
                 IOS_EmuFS, ERROR,
                 "Failed to write %u bytes to handle %d, error: %d", len, m_fd,
                 fresult
             );
-            return FResultToISFSError(fresult);
+            return TranslateError(fresult);
         }
     } else if (std::holds_alternative<ISFSFileHandle>(m_file)) {
         const s32 ret = m_resource.Write(data, len);
@@ -889,10 +880,10 @@ s32 EmuFSHandle::Seek(s32 where, s32 whence)
         return ISFS::ISFSError::INVALID;
     }
 
-    if (std::holds_alternative<FIL>(m_file)) {
-        FIL* fil = &std::get<FIL>(m_file);
-        FSIZE_t offset = f_tell(fil);
-        FSIZE_t endPosition = f_size(fil);
+    if (std::holds_alternative<FAT::FIL>(m_file)) {
+        FAT::FIL* fil = &std::get<FAT::FIL>(m_file);
+        FAT::FSIZE_t offset = f_tell(fil);
+        FAT::FSIZE_t endPosition = f_size(fil);
 
         switch (whence) {
         case IOS_SEEK_SET: {
@@ -918,13 +909,13 @@ s32 EmuFSHandle::Seek(s32 where, s32 whence)
             return offset;
         }
 
-        const FRESULT fresult = f_lseek(fil, offset);
-        if (fresult != FR_OK) {
+        const FAT::FRESULT fresult = FAT::f_lseek(fil, offset);
+        if (fresult != FAT::FR_OK) {
             PRINT(
                 IOS_EmuFS, ERROR,
                 "Failed to seek to position 0x%08X in handle %d", offset, m_fd
             );
-            return FResultToISFSError(fresult);
+            return TranslateError(fresult);
         }
 
         return offset;
@@ -964,16 +955,13 @@ s32 EmuFSHandle::CreateDir(
         );
     }
 
-    const FRESULT fresult = f_mkdir(path);
-    if (fresult != FR_OK) {
-        PRINT(
-            IOS_EmuFS, ERROR, "CreateDir: Failed to create directory '%s'",
-            s_efsPath
-        );
-        return FResultToISFSError(fresult);
+    const FAT::FRESULT fresult = FAT::f_mkdir(path);
+    if (fresult != FAT::FR_OK) {
+        PRINT(IOS_EmuFS, ERROR, "Failed to create directory '%s'", s_efsPath);
+        return TranslateError(fresult);
     }
 
-    PRINT(IOS_EmuFS, INFO, "CreateDir: Created directory '%s'", s_efsPath);
+    PRINT(IOS_EmuFS, INFO, "Created directory '%s'", s_efsPath);
 
     return ISFS::ISFSError::OK;
 }
@@ -1011,9 +999,9 @@ s32 EmuFSHandle::ReadDir(
 
             IOS::IOVector<1, 1> vec;
             vec.in[0].data = s_efsPath;
-            vec.in[0].len = ISFS::MAX_PATH_LENGTH;
+            vec.in[0].size = ISFS::MAX_PATH_LENGTH;
             vec.out[0].data = &tempCount;
-            vec.out[0].len = sizeof(u32);
+            vec.out[0].size = sizeof(u32);
 
             s32 ret = m_resource.Ioctlv(ISFS::ISFSIoctl::READ_DIR, vec);
             if (ret != ISFS::ISFSError::OK) {
@@ -1027,13 +1015,13 @@ s32 EmuFSHandle::ReadDir(
 
             IOS::IOVector<2, 2> vec;
             vec.in[0].data = s_efsPath;
-            vec.in[0].len = ISFS::MAX_PATH_LENGTH;
+            vec.in[0].size = ISFS::MAX_PATH_LENGTH;
             vec.in[1].data = &maxCount;
-            vec.in[1].len = sizeof(u32);
+            vec.in[1].size = sizeof(u32);
             vec.out[0].data = outNames;
-            vec.out[0].len = outNamesSize;
+            vec.out[0].size = outNamesSize;
             vec.out[1].data = &tempCount;
-            vec.out[1].len = sizeof(u32);
+            vec.out[1].size = sizeof(u32);
 
             s32 ret = m_resource.Ioctlv(ISFS::ISFSIoctl::READ_DIR, vec);
             if (ret != ISFS::ISFSError::OK) {
@@ -1046,17 +1034,17 @@ s32 EmuFSHandle::ReadDir(
         return ISFS::ISFSError::OK;
     }
 
-    DIR dir = {};
-    FRESULT fresult = f_opendir(&dir, s_efsPath);
-    if (fresult != FR_OK) {
+    FAT::DIR dir = {};
+    FAT::FRESULT fresult = FAT::f_opendir(&dir, s_efsPath);
+    if (fresult != FAT::FR_OK) {
         PRINT(IOS_EmuFS, ERROR, "Failed to open directory, error: %d", fresult);
-        return FResultToISFSError(fresult);
+        return TranslateError(fresult);
     }
 
-    FILINFO info = {};
+    FAT::FILINFO info = {};
     u32 entry = 0;
     u32 maxCount = *count;
-    for (; (fresult = f_readdir(&dir, &info)) == FR_OK; entry++) {
+    for (; (fresult = FAT::f_readdir(&dir, &info)) == FAT::FR_OK; entry++) {
         ASSERT(entry < INT_MAX);
 
         const char* name = info.fname;
@@ -1081,15 +1069,15 @@ s32 EmuFSHandle::ReadDir(
         }
     }
 
-    const FRESULT fresult2 = f_closedir(&dir);
-    if (fresult2 != FR_OK) {
+    const FAT::FRESULT fresult2 = FAT::f_closedir(&dir);
+    if (fresult2 != FAT::FR_OK) {
         PRINT(IOS_EmuFS, ERROR, "f_closedir error: %d", fresult2);
         return ISFS::ISFSError::UNKNOWN;
     }
 
-    if (fresult != FR_OK) {
+    if (fresult != FAT::FR_OK) {
         PRINT(IOS_EmuFS, ERROR, "f_readdir error: %d", fresult);
-        return FResultToISFSError(fresult);
+        return TranslateError(fresult);
     }
 
     PRINT(IOS_EmuFS, INFO, "Count: %u", entry);
@@ -1127,14 +1115,14 @@ s32 EmuFSHandle::SetAttr(
         );
     }
 
-    const FRESULT fresult = f_stat(s_efsPath, nullptr);
-    if (fresult != FR_OK) {
+    const FAT::FRESULT fresult = FAT::f_stat(s_efsPath, nullptr);
+    if (fresult != FAT::FR_OK) {
         PRINT(
             IOS_EmuFS, ERROR,
             "SetAttr: Failed to set attributes for file or directory '%s'",
             s_efsPath
         );
-        return FResultToISFSError(fresult);
+        return TranslateError(fresult);
     }
 
     PRINT(
@@ -1183,13 +1171,13 @@ s32 EmuFSHandle::GetAttr(
         }
     } else {
         // Test that the file exists
-        const FRESULT fresult = f_stat(s_efsPath, nullptr);
-        if (fresult != FR_OK) {
+        const FAT::FRESULT fresult = FAT::f_stat(s_efsPath, nullptr);
+        if (fresult != FAT::FR_OK) {
             PRINT(
                 IOS_EmuFS, ERROR,
                 "Failed to get attributes for file or directory '%s'", s_efsPath
             );
-            return FResultToISFSError(fresult);
+            return TranslateError(fresult);
         }
     }
 
@@ -1234,13 +1222,13 @@ s32 EmuFSHandle::Delete(const char* path)
         }
     }
 
-    const FRESULT fresult = f_unlink(s_efsPath);
-    if (fresult != FR_OK) {
+    const FAT::FRESULT fresult = FAT::f_unlink(s_efsPath);
+    if (fresult != FAT::FR_OK) {
         PRINT(
             IOS_EmuFS, ERROR, "Failed to delete file or directory '%s'",
             s_efsPath
         );
-        return FResultToISFSError(fresult);
+        return TranslateError(fresult);
     }
 
     PRINT(IOS_EmuFS, INFO, "Deleted file or directory '%s'", s_efsPath);
@@ -1301,15 +1289,15 @@ s32 EmuFSHandle::Rename(const char* pathOld, const char* pathNew)
 
     if (efsOldPath[0] == efsNewPath[0]) {
         // Same external device
-        const FRESULT fresult = f_rename(efsOldPath, efsNewPath);
-        if (fresult != FR_OK) {
+        const FAT::FRESULT fresult = FAT::f_rename(efsOldPath, efsNewPath);
+        if (fresult != FAT::FR_OK) {
             PRINT(
                 IOS_EmuFS, ERROR,
                 "Failed to rename file or directory '%s' -> '%s'", efsOldPath,
                 efsNewPath
             );
         }
-        return FResultToISFSError(fresult);
+        return TranslateError(fresult);
     }
 
     // Cross filesystem rename
@@ -1395,22 +1383,22 @@ s32 EmuFSHandle::CreateFile(
         );
     }
 
-    FIL fil;
-    const FRESULT fresult =
-        f_open(&fil, s_efsPath, FA_CREATE_NEW | FA_READ | FA_WRITE);
-    if (fresult != FR_OK) {
+    FAT::FIL fil;
+    const FAT::FRESULT fresult =
+        FAT::f_open(&fil, s_efsPath, FA_CREATE_NEW | FA_READ | FA_WRITE);
+    if (fresult != FAT::FR_OK) {
         PRINT(IOS_EmuFS, ERROR, "Failed to create file '%s'", s_efsPath);
-        return FResultToISFSError(fresult);
+        return TranslateError(fresult);
     }
 
-    f_sync(&fil);
+    FAT::f_sync(&fil);
 
     // Cache the file handle
     if (m_redirect && IsISFSPathValid(path) &&
         PathElementCompare(path + 1, EMUFS_MOUNT_POINT) == 0) {
         s32 ret = FindFreeHandle();
         if (ret < 0 || ret >= ISFS::MAX_OPEN_COUNT) {
-            f_close(&fil);
+            FAT::f_close(&fil);
             return ISFS::ISFSError::OK;
         }
 
@@ -1429,7 +1417,7 @@ s32 EmuFSHandle::CreateFile(
         return ISFS::ISFSError::OK;
     }
 
-    f_close(&fil);
+    FAT::f_close(&fil);
 
     return ISFS::ISFSError::OK;
 }
@@ -1450,11 +1438,11 @@ s32 EmuFSHandle::GetUsage(const char* path, u32* clusters, u32* inodes)
         u32 tmpClusters = 0, tmpInodes = 0;
         IOS::IOVector<1, 2> vec;
         vec.in[0].data = s_efsPath;
-        vec.in[0].len = ISFS::MAX_PATH_LENGTH;
+        vec.in[0].size = ISFS::MAX_PATH_LENGTH;
         vec.out[0].data = &tmpClusters;
-        vec.out[0].len = sizeof(u32);
+        vec.out[0].size = sizeof(u32);
         vec.out[1].data = &tmpInodes;
-        vec.out[1].len = sizeof(u32);
+        vec.out[1].size = sizeof(u32);
 
         s32 ret = m_resource.Ioctlv(ISFS::ISFSIoctl::GET_USAGE, vec);
         if (ret != ISFS::ISFSError::OK) {
@@ -1494,8 +1482,8 @@ s32 EmuFSHandle::GetFileStats(u32* size, u32* position)
         return ISFS::ISFSError::INVALID;
     }
 
-    if (std::holds_alternative<FIL>(m_file)) {
-        FIL* fil = &std::get<FIL>(m_file);
+    if (std::holds_alternative<FAT::FIL>(m_file)) {
+        FAT::FIL* fil = &std::get<FAT::FIL>(m_file);
 
         if (size != nullptr) {
             *size = f_size(fil);
@@ -1529,20 +1517,6 @@ s32 EmuFSHandle::GetFileStats(u32* size, u32* position)
     return ISFS::ISFSError::INVALID;
 }
 
-template <typename T>
-T* ipc_vector_cast(void* ptr, u32 len)
-{
-    if (len < sizeof(T)) {
-        return nullptr;
-    }
-
-    if (!IsAligned(ptr, alignof(T))) {
-        return nullptr;
-    }
-
-    return reinterpret_cast<T*>(ptr);
-}
-
 /**
  * Handles filesystem ioctl commands.
  * @returns ISFS::ISFSError result.
@@ -1570,7 +1544,7 @@ s32 EmuFSHandle::Ioctl(
         }
 
         IOS::File::Stats* stats =
-            ipc_vector_cast<IOS::File::Stats>(out, outLen);
+            IOS::VectorCast<IOS::File::Stats>(out, outLen);
         if (stats == nullptr) {
             return ISFS::ISFSError::INVALID;
         }
@@ -1604,7 +1578,7 @@ s32 EmuFSHandle::Ioctl(
     // and attributes.
     // out: not used
     case ISFS::ISFSIoctl::CREATE_DIR: {
-        if ((isfsAttrBlock = ipc_vector_cast<ISFS::AttrBlock>(in, inLen)) ==
+        if ((isfsAttrBlock = IOS::VectorCast<ISFS::AttrBlock>(in, inLen)) ==
             nullptr) {
             return ISFS::ISFSError::INVALID;
         }
@@ -1632,7 +1606,7 @@ s32 EmuFSHandle::Ioctl(
     // throw ISFS::ISFSError::ACCESS_DENIED.
     // out: not used
     case ISFS::ISFSIoctl::SET_ATTR: {
-        if ((isfsAttrBlock = ipc_vector_cast<ISFS::AttrBlock>(in, inLen)) ==
+        if ((isfsAttrBlock = IOS::VectorCast<ISFS::AttrBlock>(in, inLen)) ==
             nullptr) {
             return ISFS::ISFSError::INVALID;
         }
@@ -1659,7 +1633,7 @@ s32 EmuFSHandle::Ioctl(
     // in: Path to a file or directory.
     // out: File/directory's attributes (ISFS::AttrBlock).
     case ISFS::ISFSIoctl::GET_ATTR: {
-        if ((isfsAttrBlock = ipc_vector_cast<ISFS::AttrBlock>(out, outLen)) ==
+        if ((isfsAttrBlock = IOS::VectorCast<ISFS::AttrBlock>(out, outLen)) ==
             nullptr) {
             return ISFS::ISFSError::INVALID;
         }
@@ -1728,7 +1702,7 @@ s32 EmuFSHandle::Ioctl(
     // out: not used
     case ISFS::ISFSIoctl::RENAME: {
         ISFS::RenameBlock* isfsRenameBlock;
-        if ((isfsRenameBlock = ipc_vector_cast<ISFS::RenameBlock>(in, inLen)) ==
+        if ((isfsRenameBlock = IOS::VectorCast<ISFS::RenameBlock>(in, inLen)) ==
             nullptr) {
             return ISFS::ISFSError::INVALID;
         }
@@ -1757,7 +1731,7 @@ s32 EmuFSHandle::Ioctl(
     // and attributes.
     // out: not used
     case ISFS::ISFSIoctl::CREATE_FILE: {
-        if ((isfsAttrBlock = ipc_vector_cast<ISFS::AttrBlock>(in, inLen)) ==
+        if ((isfsAttrBlock = IOS::VectorCast<ISFS::AttrBlock>(in, inLen)) ==
             nullptr) {
             return ISFS::ISFSError::INVALID;
         }
@@ -1817,17 +1791,17 @@ static s32 Direct_ReqIoctlv(
             return ISFS::ISFSError::INVALID;
         }
 
-        if (vec[0].len < 1 || vec[0].len > ISFS::EMUFS_MAX_PATH_LENGTH) {
+        if (vec[0].size < 1 || vec[0].size > ISFS::EMUFS_MAX_PATH_LENGTH) {
             PRINT(
                 IOS_EmuFS, ERROR, "Direct_Open: Invalid path length: %d",
-                vec[0].len
+                vec[0].size
             );
             return ISFS::ISFSError::INVALID;
         }
 
-        if (vec[1].len != sizeof(u32)) {
+        if (vec[1].size != sizeof(u32)) {
             PRINT(
-                IOS_EmuFS, ERROR, "Direct_Open: Invalid open mode length: %d", vec[1].len
+                IOS_EmuFS, ERROR, "Direct_Open: Invalid open mode length: %d", vec[1].size
             );
             return ISFS::ISFSError::INVALID;
         }
@@ -1838,9 +1812,9 @@ static s32 Direct_ReqIoctlv(
         }
 
         // Check if the supplied file path length is valid.
-        if (strnlen(reinterpret_cast<const char*>(vec[0].data), vec[0].len)
+        if (StringNLength(reinterpret_cast<const char*>(vec[0].data), vec[0].size)
         ==
-            vec[0].len) {
+            vec[0].size) {
             PRINT(IOS_EmuFS, ERROR, "Direct_Open: Path does not terminate");
             return ISFS::ISFSError::INVALID;
         }
@@ -1872,18 +1846,18 @@ static s32 Direct_ReqIoctlv(
             return ISFS::ISFSError::INVALID;
         }
 
-        if (vec[0].len < 1 || vec[0].len > ISFS::EMUFS_MAX_PATH_LENGTH) {
+        if (vec[0].size < 1 || vec[0].size > ISFS::EMUFS_MAX_PATH_LENGTH) {
             PRINT(
                 IOS_EmuFS, ERROR, "Direct_DirOpen: Invalid path length: %d",
-                vec[0].len
+                vec[0].size
             );
             return ISFS::ISFSError::INVALID;
         }
 
         // Check if the supplied file path length is valid.
-        if (strnlen(reinterpret_cast<const char*>(vec[0].data), vec[0].len)
+        if (StringNLength(reinterpret_cast<const char*>(vec[0].data), vec[0].size)
         ==
-            vec[0].len) {
+            vec[0].size) {
             PRINT(IOS_EmuFS, ERROR, "Direct_Open: Path does not terminate");
             return ISFS::ISFSError::INVALID;
         }
@@ -1913,17 +1887,17 @@ static s32 Direct_ReqIoctlv(
             return ISFS::ISFSError::INVALID;
         }
 
-        if (vec[0].len != sizeof(ISFS::Direct_Stats)) {
+        if (vec[0].size != sizeof(ISFS::Direct_Stats)) {
             PRINT(
                 IOS_EmuFS, ERROR,
                 "Direct_DirNext: Wrong ISFS::Direct_Stats length: %u",
-                vec[0].len
+                vec[0].size
             );
             return ISFS::ISFSError::INVALID;
         }
 
         auto stat = (ISFS::Direct_Stats*) vec[0].data;
-        memset(stat, 0, vec[0].len);
+        std::memset(stat, 0, vec[0].size);
 
         if (!s_directFileArray[GetHandleIndex(fd)].inUse ||
             s_directFileArray[GetHandleIndex(fd)].fd ==
@@ -1941,8 +1915,8 @@ static s32 Direct_ReqIoctlv(
             return ISFS::ISFSError::INVALID;
         }
 
-        FILINFO fno = {};
-        auto fresult = f_readdir(&s_fileArray[realFd].dir, &fno);
+        FAT::FILINFO fno = {};
+        auto fresult = FAT::f_readdir(&s_fileArray[realFd].dir, &fno);
         if (fresult != FR_OK) {
             PRINT(
                 IOS_EmuFS, ERROR, "Direct_DirNext: f_readdir error: %d",
@@ -1963,7 +1937,7 @@ static s32 Direct_ReqIoctlv(
         tmpStat.dirOffset = 0; // TODO
         tmpStat.attribute = fno.fattrib;
         tmpStat.size = fno.fsize;
-        strncpy(tmpStat.name, fno.fname, ISFS::EMUFS_MAX_PATH_LENGTH);
+        std::strncpy(tmpStat.name, fno.fname, ISFS::EMUFS_MAX_PATH_LENGTH);
         System::UnalignedMemcpy(stat, &tmpStat, sizeof(ISFS::Direct_Stats));
         return ISFS::ISFSError::OK;
     }
@@ -1989,12 +1963,12 @@ s32 EmuFSHandle::Ioctlv(
 
     // NULL any zero length vectors to prevent any accidental writes.
     for (u32 i = 0; i < inCount + outCount; i++) {
-        if (vec[i].len == 0) {
+        if (vec[i].size == 0) {
             vec[i].data = nullptr;
         }
     }
 
-    auto fCheckVectorCount = [command, inCount, outCount](
+    auto fCheckVectorCount = [inCount, outCount](
                                  const char* cmdName, u32 expectedInCount,
                                  u32 expectedOutCount
                              ) -> bool {
@@ -2016,14 +1990,14 @@ s32 EmuFSHandle::Ioctlv(
             return ISFS::ISFSError::INVALID;
         }
 
-        if (vec[0].len == 0) {
+        if (vec[0].size == 0) {
             PRINT(IOS_EmuFS, ERROR, "ReadDir: Invalid input path vector");
             return ISFS::ISFSError::INVALID;
         }
 
         char path[ISFS::MAX_PATH_LENGTH] = {};
         std::memcpy(
-            path, vec[0].data, std::min(vec[0].len, ISFS::MAX_PATH_LENGTH)
+            path, vec[0].data, std::min(vec[0].size, ISFS::MAX_PATH_LENGTH)
         );
         if (path[ISFS::MAX_PATH_LENGTH - 1] != 0) {
             PRINT(IOS_EmuFS, ERROR, "ReadDir: Path does not terminate");
@@ -2037,7 +2011,7 @@ s32 EmuFSHandle::Ioctlv(
         u32* outCountPtr = nullptr;
 
         if (inCount == 2) {
-            u32* inMaxCountPtr = ipc_vector_cast<u32>(vec[1].data, vec[1].len);
+            u32* inMaxCountPtr = IOS::VectorCast<u32>(vec[1].data, vec[1].size);
             if (inMaxCountPtr == nullptr) {
                 PRINT(
                     IOS_EmuFS, ERROR, "ReadDir: Invalid input max count vector"
@@ -2047,7 +2021,7 @@ s32 EmuFSHandle::Ioctlv(
 
             inMaxCount = *inMaxCountPtr;
 
-            if (vec[2].len < inMaxCount * 13) {
+            if (vec[2].size < inMaxCount * 13) {
                 PRINT(
                     IOS_EmuFS, ERROR,
                     "ReadDir: Invalid output file names vector"
@@ -2055,7 +2029,7 @@ s32 EmuFSHandle::Ioctlv(
                 return ISFS::ISFSError::INVALID;
             }
 
-            outCountPtr = ipc_vector_cast<u32>(vec[3].data, vec[3].len);
+            outCountPtr = IOS::VectorCast<u32>(vec[3].data, vec[3].size);
             if (outCountPtr == nullptr) {
                 PRINT(
                     IOS_EmuFS, ERROR,
@@ -2064,7 +2038,7 @@ s32 EmuFSHandle::Ioctlv(
                 return ISFS::ISFSError::INVALID;
             }
         } else {
-            outCountPtr = ipc_vector_cast<u32>(vec[1].data, vec[1].len);
+            outCountPtr = IOS::VectorCast<u32>(vec[1].data, vec[1].size);
             if (outCountPtr == nullptr) {
                 PRINT(
                     IOS_EmuFS, ERROR,
@@ -2096,25 +2070,27 @@ s32 EmuFSHandle::Ioctlv(
             return ISFS::ISFSError::INVALID;
         }
 
-        if (vec[0].len == 0) {
+        if (vec[0].size == 0) {
             PRINT(IOS_EmuFS, ERROR, "GetUsage: Invalid input path vector");
             return ISFS::ISFSError::INVALID;
         }
 
-        u32* usedClusters = ipc_vector_cast<u32>(vec[1].data, vec[1].len);
+        u32* usedClusters = IOS::VectorCast<u32>(vec[1].data, vec[1].size);
         if (usedClusters == nullptr) {
             PRINT(IOS_EmuFS, ERROR, "GetUsage: Invalid used clusters vector");
             return ISFS::ISFSError::INVALID;
         }
 
-        u32* usedInodes = ipc_vector_cast<u32>(vec[2].data, vec[2].len);
+        u32* usedInodes = IOS::VectorCast<u32>(vec[2].data, vec[2].size);
         if (usedInodes == nullptr) {
             PRINT(IOS_EmuFS, ERROR, "GetUsage: Invalid used inodes vector");
             return ISFS::ISFSError::INVALID;
         }
 
         char path[ISFS::MAX_PATH_LENGTH] = {};
-        memcpy(path, vec[0].data, std::min(vec[0].len, ISFS::MAX_PATH_LENGTH));
+        std::memcpy(
+            path, vec[0].data, std::min(vec[0].size, ISFS::MAX_PATH_LENGTH)
+        );
         if (path[ISFS::MAX_PATH_LENGTH - 1] != 0) {
             PRINT(IOS_EmuFS, ERROR, "GetUsage: Path does not terminate");
             return ISFS::ISFSError::INVALID;
@@ -2138,18 +2114,18 @@ s32 EmuFSHandle::Ioctlv(
             return ISFS::ISFSError::INVALID;
         }
 
-        if (vec[0].len == 0 || vec[0].len > ISFS::EMUFS_MAX_PATH_LENGTH) {
+        if (vec[0].size == 0 || vec[0].size > ISFS::EMUFS_MAX_PATH_LENGTH) {
             PRINT(IOS_EmuFS, ERROR, "ExOpen: Invalid input path vector");
             return ISFS::ISFSError::INVALID;
         }
 
-        u32* mode = ipc_vector_cast<u32>(vec[1].data, vec[1].len);
+        u32* mode = IOS::VectorCast<u32>(vec[1].data, vec[1].size);
         if (mode == nullptr) {
             PRINT(IOS_EmuFS, ERROR, "ExOpen: Invalid mode vector");
             return ISFS::ISFSError::INVALID;
         }
 
-        std::memcpy(s_efsPath2, vec[0].data, vec[0].len);
+        std::memcpy(s_efsPath2, vec[0].data, vec[0].size);
         if (!IsEmuFSPathValid(s_efsPath2)) {
             PRINT(IOS_EmuFS, ERROR, "ExOpen: Invalid path");
             return ISFS::ISFSError::INVALID;
@@ -2175,7 +2151,7 @@ s32 EmuFSHandle::Ioctlv(
     }
 }
 
-static s32 HandleRequest(IOS::Request* req)
+s32 HandleRequest(IOS::Request* req)
 {
     s32 ret = ISFS::ISFSError::INVALID;
     s32 fd = req->fd;
@@ -2201,7 +2177,8 @@ static s32 HandleRequest(IOS::Request* req)
         path[0] = ISFS::SEPARATOR_CHAR;
 
         // Check path length
-        if (strnlen(path, ISFS::MAX_PATH_LENGTH) == ISFS::MAX_PATH_LENGTH) {
+        if (StringNLength(path, ISFS::MAX_PATH_LENGTH) ==
+            ISFS::MAX_PATH_LENGTH) {
             PRINT(IOS_EmuFS, ERROR, "Open: Path too long");
             ret = ISFS::ISFSError::INVALID;
             break;
@@ -2349,26 +2326,43 @@ static s32 HandleRequest(IOS::Request* req)
     return ret;
 }
 
-static Queue<IOS::Request*> s_ipcQueue;
+Queue<IOS::Request*> s_ipc_queue;
 
-static s32 ThreadEntry([[maybe_unused]] void* arg)
+s32 ThreadEntry([[maybe_unused]] void* arg)
 {
     PRINT(IOS_EmuFS, INFO, "Starting FS...");
     PRINT(IOS_EmuFS, INFO, "EmuFS thread ID: %d", IOS_GetThreadId());
 
     while (true) {
-        IOS::Request* request = s_ipcQueue.Receive();
+        IOS::Request* request = s_ipc_queue.Receive();
         request->Reply(HandleRequest(request));
     }
 
     // Can never reach here
-    return 0;
+    return IOS::IOSError::OK;
 }
 
-void DeviceEmuFS::Init()
+} // namespace
+
+/**
+ * Checks if a path is redirected somewhere else by the frontend.
+ */
+bool Device::EmuFS::IsPathReplaced(const char* isfsPath)
+{
+    // Note this function is called by an external process so we can't do any
+    // I/O
+
+    if (PathElementCompare(isfsPath + 1, &EMUFS_MOUNT_POINT[1]) == 0) {
+        return true;
+    }
+
+    return Config::s_instance->IsISFSPathReplaced(isfsPath);
+}
+
+void Device::EmuFS::Init()
 {
     // The IOS_Open patch changes the first `/` to `$`
-    s32 ret = IOS_RegisterResourceManager("$", s_ipcQueue.GetID());
+    s32 ret = IOS_RegisterResourceManager("$", s_ipc_queue.GetID());
     if (ret != IOS::IOSError::OK) {
         PRINT(IOS_EmuFS, ERROR, "IOS_RegisterResourceManager failed: %d", ret);
         System::Abort();

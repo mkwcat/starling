@@ -36,13 +36,13 @@ public:
     {
         IOS::IOVector<2, 2> vec;
         vec.in[0].data = input;
-        vec.in[0].len = size;
+        vec.in[0].size = size;
         vec.in[1].data = key;
-        vec.in[1].len = 16;
+        vec.in[1].size = 16;
         vec.out[0].data = output;
-        vec.out[0].len = size;
+        vec.out[0].size = size;
         vec.out[1].data = iv;
-        vec.out[1].len = 16;
+        vec.out[1].size = 16;
         return m_rm.Ioctlv(AESIoctl::Encrypt, vec);
     }
 
@@ -61,13 +61,13 @@ public:
     {
         IOS::IOVector<2, 2> vec;
         vec.in[0].data = input;
-        vec.in[0].len = size;
+        vec.in[0].size = size;
         vec.in[1].data = key;
-        vec.in[1].len = 16;
+        vec.in[1].size = 16;
         vec.out[0].data = output;
-        vec.out[0].len = size;
+        vec.out[0].size = size;
         vec.out[1].data = iv;
-        vec.out[1].len = 16;
+        vec.out[1].size = 16;
         return m_rm.Ioctlv(AESIoctl::Decrypt, vec);
     }
 

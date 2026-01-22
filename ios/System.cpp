@@ -8,10 +8,10 @@
 #include <Config.hpp>
 #include <Console.hpp>
 #include <DI.hpp>
-#include <DeviceEmuDI.hpp>
-#include <DeviceEmuES.hpp>
-#include <DeviceEmuFS.hpp>
-#include <DeviceStarling.hpp>
+#include <Device_EmuDI.hpp>
+#include <Device_EmuES.hpp>
+#include <Device_EmuFS.hpp>
+#include <Device_Starling.hpp>
 #include <DiskManager.hpp>
 #include <ES.hpp>
 #include <FAT.h>
@@ -28,7 +28,7 @@
 #include <cstdlib>
 #include <cstring>
 
-DeviceStarling* System::s_deviceStarling;
+Device::Starling* System::s_deviceStarling;
 
 /**
  * Abort the IOS module.
@@ -65,7 +65,7 @@ void __assert_func(
         "Function: %s\n"
         "LR: %08X\n",
         expr, file, line, func,
-        reinterpret_cast<u32>(__builtin_return_address(0))
+        reinterpret_cast<unsigned>(__builtin_return_address(0))
     );
 
     Console::Print("E[IOS AssertFail] Assertion failed:\n");
@@ -198,12 +198,12 @@ s32 System::ThreadEntry([[maybe_unused]] void* arg)
 
     DiskManager::s_instance = new DiskManager();
 
-    DeviceEmuDI::Init();
-    DeviceEmuFS::Init();
+    Device::EmuDI::Init();
+    Device::EmuFS::Init();
 
     Kernel::PatchIOSOpen();
 
-    new Thread(DeviceEmuES::ThreadEntry, nullptr, nullptr, 0x2000, 80);
+    new Thread(Device::EmuES::ThreadEntry, nullptr, nullptr, 0x2000, 80);
 
     // Kernel::PatchIOSOpen();
 
@@ -216,9 +216,9 @@ s32 System::s_heapId = -1;
 
 // TODO: The size could be determined automatically
 constexpr u32 SYSTEM_HEAP_SIZE = 0x40000; // 256 KB
-static u8 s_systemHeapData[SYSTEM_HEAP_SIZE] alignas(32);
+alignas(32) static u8 s_systemHeapData[SYSTEM_HEAP_SIZE];
 
-static u8 s_systemThreadStack[0x1000] alignas(32);
+alignas(32) static u8 s_systemThreadStack[0x1000];
 
 /**
  * IOS module entry point.
@@ -229,11 +229,11 @@ void System::Entry()
     Console::Print("I[IOS_Loader] Launching IOS Module... OK\n");
     PRINT(IOS, INFO, "> Enter IOS Module");
 
-    IOS_SetThreadPriority(0, 40);
+    ::IOS_SetThreadPriority(0, 40);
 
     // Create system heap
     {
-        s32 ret = IOS_CreateHeap(s_systemHeapData, sizeof(s_systemHeapData));
+        s32 ret = ::IOS_CreateHeap(s_systemHeapData, sizeof(s_systemHeapData));
         assert(ret >= 0);
         System::s_heapId = ret;
     }
@@ -242,7 +242,7 @@ void System::Entry()
     Log::g_useMutex = true;
 
     Config::s_instance = new Config();
-    System::s_deviceStarling = new DeviceStarling();
+    System::s_deviceStarling = new Device::Starling();
 
     // Run C++ static constructors
     {

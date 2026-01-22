@@ -5,7 +5,7 @@
 
 #include "Kernel.hpp"
 #include "Config.hpp"
-#include "DeviceEmuFS.hpp"
+#include "Device_EmuFS.hpp"
 #include "Syscalls.h"
 #include "System.hpp"
 #include <IOS.hpp>
@@ -52,7 +52,7 @@ extern "C" char* IOSOpenStrncpy(char* dest, const char* src, u32 num, s32 pid)
 
     if (strncmp(src, "/dev/", sizeof("/dev/") - 1) != 0) {
         // ISFS path
-        if (DeviceEmuFS::IsPathReplaced(src)) {
+        if (Device::EmuFS::IsPathReplaced(src)) {
             dest[0] = '$';
         }
 
@@ -250,8 +250,9 @@ void Kernel::ImportKoreanCommonKey()
     PRINT(IOS, WARN, "Found import key function at 0x%08X", func);
 
     // Call function by address
-    (*(void (*)(int keyIndex, const u8* key, u32 keySize)
-    ) func)(11, KoreanCommonKey, sizeof(KoreanCommonKey));
+    (*(void (*)(int keyIndex, const u8* key, u32 keySize)) func)(
+        11, KoreanCommonKey, sizeof(KoreanCommonKey)
+    );
 }
 
 constexpr u32 MakePPCBranch(u32 src, u32 dest)

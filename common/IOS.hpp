@@ -8,7 +8,9 @@
 #include <ISFSTypes.hpp>
 #include <Types.h>
 #include <Util.h>
+#include <array>
 #include <cassert>
+#include <concepts>
 #include <cstring>
 
 #ifdef TARGET_IOS
@@ -71,76 +73,188 @@ enum E {
 
 typedef s32 (*IPCCallback)(s32 result, void* userdata);
 
-template <u32 TInCount, u32 TOutCount>
+using TVector = ::IOVector;
+
+template <class T, std::size_t Align = alignof(T)>
+inline T* VectorCast(void* data, std::size_t size)
+{
+    if (size < sizeof(T)) {
+        return nullptr;
+    }
+
+    if (!IsAligned(data, Align)) {
+        return nullptr;
+    }
+
+    return static_cast<T*>(data);
+}
+
+struct IVectorElem {
+    const void* data;
+    u32 size;
+
+    template <class T, std::size_t Align = alignof(T)>
+    inline const T* Cast() const
+    {
+        return const_cast<const T*>(
+            VectorCast<T, Align>(const_cast<void*>(data), size)
+        );
+    }
+};
+
+struct OVectorElem {
+    void* data;
+    u32 size;
+
+    template <class T, std::size_t Align = alignof(T)>
+    inline T* Cast() const
+    {
+        return VectorCast<T, Align>(data, size);
+    }
+};
+
+template <std::size_t NInCount, std::size_t NOutCount>
+struct IOVector;
+
+template <std::size_t NInCount>
+struct IOVector<NInCount, 0u> {
+    static constexpr std::size_t InCount = NInCount, OutCount = 0;
+
+    std::array<IVectorElem, NInCount> in;
+
+    using value_type = TVector;
+    using size_type = std::size_t;
+    using difference_type = std::ptrdiff_t;
+
+    inline TVector* data()
+    {
+        return reinterpret_cast<TVector*>(in.data());
+    }
+
+    inline const TVector* data() const
+    {
+        return reinterpret_cast<const TVector*>(in.data());
+    }
+
+    static constexpr std::size_t size()
+    {
+        return InCount + OutCount;
+    }
+
+    constexpr TVector& operator[](std::size_t index)
+    {
+        return in[index];
+    }
+
+    constexpr const TVector& operator[](std::size_t index) const
+    {
+        return in[index];
+    }
+};
+
+template <std::size_t NInCount>
+using IVector = IOVector<NInCount, 0u>;
+
+template <std::size_t NOutCount>
+struct IOVector<0u, NOutCount> {
+    static constexpr std::size_t InCount = 0, OutCount = NOutCount;
+
+    IVectorElem out[NOutCount];
+
+    using value_type = TVector;
+    using size_type = std::size_t;
+    using difference_type = std::ptrdiff_t;
+
+    inline TVector* data()
+    {
+        return reinterpret_cast<TVector*>(out);
+    }
+
+    inline const TVector* data() const
+    {
+        return reinterpret_cast<const TVector*>(out);
+    }
+
+    static constexpr std::size_t size()
+    {
+        return InCount + OutCount;
+    }
+
+    constexpr TVector& operator[](std::size_t index)
+    {
+        return out[index];
+    }
+
+    constexpr const TVector& operator[](std::size_t index) const
+    {
+        return out[index];
+    }
+};
+
+template <std::size_t NOutCount>
+using OVector = IOVector<0u, NOutCount>;
+
+template <std::size_t NInCount, std::size_t NOutCount>
 struct IOVector {
-    ::IOVector* GetData()
+    static constexpr std::size_t InCount = NInCount, OutCount = NOutCount;
+
+    IVectorElem in[NInCount];
+    OVectorElem out[NOutCount];
+
+    using value_type = TVector;
+    using size_type = std::size_t;
+    using difference_type = std::ptrdiff_t;
+
+    inline TVector* data()
     {
-        return reinterpret_cast<::IOVector*>(this);
+        return reinterpret_cast<TVector*>(in);
     }
 
-    struct {
-        const void* data;
-        u32 len;
-    } in[TInCount];
-
-    struct {
-        void* data;
-        u32 len;
-    } out[TOutCount];
-};
-
-template <u32 TInCount>
-struct IVector {
-    ::IOVector* GetData()
+    inline const TVector* data() const
     {
-        return reinterpret_cast<::IOVector*>(this);
+        return reinterpret_cast<const TVector*>(in);
     }
 
-    struct {
-        const void* data;
-        u32 len;
-    } in[TInCount];
-};
-
-template <u32 TOutCount>
-struct OVector {
-    ::IOVector* GetData()
+    static constexpr std::size_t size()
     {
-        return reinterpret_cast<::IOVector*>(this);
+        return InCount + OutCount;
     }
 
-    struct {
-        void* data;
-        u32 len;
-    } out[TOutCount];
-};
+    constexpr TVector& operator[](std::size_t index)
+    {
+        return in[index];
+    }
 
-typedef ::IOVector TVector;
+    constexpr const TVector& operator[](std::size_t index) const
+    {
+        return in[index];
+    }
+};
 
 /**
  * Allocate memory for IPC. Always 32-bit aligned.
  */
-static inline void* Alloc(u32 size);
+inline void* Alloc(u32 size);
 
 /**
  * Free memory allocated using IOS::Alloc.
  */
-static inline void Free(void* ptr);
+inline void Free(void* ptr);
 
 #ifdef TARGET_IOS
 
 constexpr s32 ipcHeap = 0;
 
-static inline void* Alloc(u32 size)
+inline void* Alloc(u32 size)
 {
-    void* ptr = IOS_AllocAligned(ipcHeap, AlignUp(size, 32), 32);
+    void* ptr = ::IOS_AllocAligned(ipcHeap, AlignUp(size, 32), 32);
     assert(ptr);
     return ptr;
 }
 
-static inline void Free(void* ptr)
+inline void Free(void* ptr)
 {
-    s32 ret = IOS_Free(ipcHeap, ptr);
+    s32 ret = ::IOS_Free(ipcHeap, ptr);
     assert(ret == IOS::IOSError::OK);
 }
 
@@ -194,7 +308,7 @@ struct Request {
 #ifdef TARGET_IOS
     s32 Reply(s32 ret)
     {
-        return IOS_ResourceReply(reinterpret_cast<IOSRequest*>(this), ret);
+        return ::IOS_ResourceReply(reinterpret_cast<IOSRequest*>(this), ret);
     }
 #endif
 };
@@ -212,7 +326,7 @@ public:
      */
     Resource(s32 fd)
     {
-        this->m_fd = fd;
+        m_fd = fd;
     }
 
     /**
@@ -220,7 +334,7 @@ public:
      */
     explicit Resource(const char* path, u32 mode = 0)
     {
-        this->m_fd = IOS_Open(path, mode);
+        m_fd = ::IOS_Open(path, mode);
     }
 
     /**
@@ -233,7 +347,7 @@ public:
      */
     Resource(Resource&& from)
     {
-        this->m_fd = from.m_fd;
+        m_fd = from.m_fd;
         from.m_fd = -1;
     }
 
@@ -242,7 +356,7 @@ public:
      */
     ~Resource()
     {
-        if (this->m_fd >= 0) {
+        if (m_fd >= 0) {
             Close();
         }
     }
@@ -252,9 +366,9 @@ public:
      */
     s32 Close()
     {
-        const s32 ret = IOS_Close(this->m_fd);
+        const s32 ret = ::IOS_Close(m_fd);
         if (ret >= 0) {
-            this->m_fd = -1;
+            m_fd = -1;
         }
         return ret;
     }
@@ -264,7 +378,7 @@ public:
      */
     s32 Read(void* data, u32 length)
     {
-        return IOS_Read(this->m_fd, data, length);
+        return ::IOS_Read(m_fd, data, length);
     }
 
     /**
@@ -272,7 +386,7 @@ public:
      */
     s32 Write(const void* data, u32 length)
     {
-        return IOS_Write(this->m_fd, data, length);
+        return ::IOS_Write(m_fd, data, length);
     }
 
     /**
@@ -280,12 +394,12 @@ public:
      */
     s32 Seek(s32 offset, s32 origin)
     {
-        return IOS_Seek(this->m_fd, offset, origin);
+        return ::IOS_Seek(m_fd, offset, origin);
     }
 
     s32 GetFd() const
     {
-        return this->m_fd;
+        return m_fd;
     }
 
     bool IsValid() const
@@ -308,35 +422,23 @@ public:
         u32 outputLength
     )
     {
-        return IOS_Ioctl(
-            this->m_fd, static_cast<u32>(cmd), input, inputLength, output,
+        return ::IOS_Ioctl(
+            m_fd, static_cast<u32>(cmd), input, inputLength, output,
             outputLength
         );
     }
 
-    s32 Ioctlv(TIoctlEnum cmd, u32 inCount, u32 outCount, ::IOVector* vec)
+    s32 Ioctlv(TIoctlEnum cmd, u32 inCount, u32 outCount, TVector* vec)
     {
-        return IOS_Ioctlv(
-            this->m_fd, static_cast<u32>(cmd), inCount, outCount, vec
+        return ::IOS_Ioctlv(
+            m_fd, static_cast<u32>(cmd), inCount, outCount, vec
         );
     }
 
-    template <u32 TInCount, u32 TOutCount>
+    template <std::size_t TInCount, std::size_t TOutCount>
     s32 Ioctlv(TIoctlEnum cmd, IOVector<TInCount, TOutCount>& vec)
     {
-        return Ioctlv(cmd, TInCount, TOutCount, vec.GetData());
-    }
-
-    template <u32 TInCount>
-    s32 Ioctlv(TIoctlEnum cmd, IVector<TInCount>& vec)
-    {
-        return Ioctlv(cmd, TInCount, 0, vec.GetData());
-    }
-
-    template <u32 TOutCount>
-    s32 Ioctlv(TIoctlEnum cmd, OVector<TOutCount>& vec)
-    {
-        return Ioctlv(cmd, 0, TOutCount, vec.GetData());
+        return Ioctlv(cmd, TInCount, TOutCount, vec.data());
     }
 
 #ifdef TARGET_IOS
@@ -349,9 +451,9 @@ public:
         Queue<IOS::Request*>* queue, IOS::Request* req
     )
     {
-        return IOS_IoctlAsync(
-            this->m_fd, static_cast<u32>(cmd), input, inputLen, output,
-            outputLen, queue->GetID(), reinterpret_cast<IOSRequest*>(req)
+        return ::IOS_IoctlAsync(
+            m_fd, static_cast<u32>(cmd), input, inputLen, output, outputLen,
+            queue->GetID(), reinterpret_cast<IOSRequest*>(req)
         );
     }
 
@@ -360,8 +462,8 @@ public:
         Queue<IOS::Request*>* queue, IOS::Request* req
     )
     {
-        return IOS_IoctlvAsync(
-            this->m_fd, static_cast<u32>(cmd), inputCnt, outputCnt, vec,
+        return ::IOS_IoctlvAsync(
+            m_fd, static_cast<u32>(cmd), inputCnt, outputCnt, vec,
             queue->GetID(), reinterpret_cast<IOSRequest*>(req)
         );
     }
@@ -372,25 +474,7 @@ public:
         Queue<IOS::Request*>* queue, IOS::Request* req
     )
     {
-        return IoctlvAsync(cmd, TInCount, TOutCount, vec.GetData(), queue, req);
-    }
-
-    template <u32 TInCount>
-    s32 IoctlvAsync(
-        TIoctlEnum cmd, IVector<TInCount>& vec, Queue<IOS::Request*>* queue,
-        IOS::Request* req
-    )
-    {
-        return IoctlvAsync(cmd, TInCount, 0, vec.GetData(), queue, req);
-    }
-
-    template <u32 TOutCount>
-    s32 IoctlvAsync(
-        TIoctlEnum cmd, OVector<TOutCount>& vec, Queue<IOS::Request*>* queue,
-        IOS::Request* req
-    )
-    {
-        return IoctlvAsync(cmd, 0, TOutCount, vec.GetData(), queue, req);
+        return IoctlvAsync(cmd, TInCount, TOutCount, vec.data(), queue, req);
     }
 #endif
 };
@@ -408,27 +492,27 @@ public:
     File(const char* path, u32 mode = 0)
     {
         if (std::strlen(path) < 64) {
-            this->m_fd = IOS_Open(path, mode);
+            m_fd = ::IOS_Open(path, mode);
             return;
         }
 
         // Long path
-        this->m_fd = IOS_Open("/dev/fs", IOS::Mode::NONE);
-        if (this->m_fd < 0) {
+        m_fd = ::IOS_Open("/dev/fs", IOS::Mode::NONE);
+        if (m_fd < 0) {
             return;
         }
 
         IOVector<2, 0> vec;
         vec.in[0].data = path;
-        vec.in[0].len = std::strlen(path) + 1;
+        vec.in[0].size = std::strlen(path) + 1;
         vec.in[1].data = &mode;
-        vec.in[1].len = sizeof(u32);
+        vec.in[1].size = sizeof(u32);
 
-        s32 ret = this->Ioctlv(ISFS::ISFSIoctl::EX_OPEN, vec);
+        s32 ret = Ioctlv(ISFS::ISFSIoctl::EX_OPEN, vec);
 
         if (ret < 0) {
-            this->Close();
-            this->m_fd = ret;
+            Close();
+            m_fd = ret;
             return;
         }
     }
@@ -436,7 +520,7 @@ public:
     u32 Tell()
     {
         Stats stats;
-        const s32 ret = this->GetStats(&stats);
+        const s32 ret = GetStats(&stats);
         assert(ret == IOS::IOSError::OK);
         return stats.pos;
     }
@@ -444,14 +528,14 @@ public:
     u32 GetSize()
     {
         Stats stats;
-        const s32 ret = this->GetStats(&stats);
+        const s32 ret = GetStats(&stats);
         assert(ret == IOS::IOSError::OK);
         return stats.size;
     }
 
     s32 GetStats(Stats* stats)
     {
-        return this->Ioctl(
+        return Ioctl(
             ISFS::ISFSIoctl::GET_FILE_STATS, nullptr, 0, stats, sizeof(Stats)
         );
     }

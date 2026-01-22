@@ -60,6 +60,16 @@ static inline void CopyWords(u32* dest, u32* src, u32 count)
     }
 }
 
+#if !__has_builtin(__builtin_ppc_mftb)
+[[gnu::always_inline]]
+inline unsigned long __builtin_ppc_mftb()
+{
+    unsigned long v;
+    asm("    mftbl %0\n" : "=r"(v));
+    return v;
+}
+#endif
+
 void WaitMilliseconds(u32 milliseconds)
 {
     u32 duration = milliseconds * 60750;
@@ -187,8 +197,10 @@ bool LoadWiiShopDOL()
     }
 
     if (s_rgnselVer == -1) {
-        Console::Print("\nERROR : Unsupported system version. Please update\n"
-                       "        your Wii using the Wii System Update.\n");
+        Console::Print(
+            "\nERROR : Unsupported system version. Please update\n"
+            "        your Wii using the Wii System Update.\n"
+        );
         return false;
     }
 
@@ -254,13 +266,13 @@ extern u32 LoaderArchiveSize;
 
 static bool s_bootArcDecomp = false;
 static u8* s_bootArcData = reinterpret_cast<u8*>(BOOT_ARC_ADDRESS);
-static u32 s_bootArcSize = BOOT_ARC_MAXLEN;
+static std::size_t s_bootArcSize = BOOT_ARC_MAXLEN;
 
 Archive GetLoaderArchive()
 {
     if (!s_bootArcDecomp) {
         ELzmaStatus status;
-        u32 inLen = LoaderArchiveSize - 5;
+        std::size_t inLen = LoaderArchiveSize - 5;
         auto ret = LzmaDecode(
             s_bootArcData, &s_bootArcSize, LoaderArchive + 0xD, &inLen,
             LoaderArchive, LZMA_PROPS_SIZE, LZMA_FINISH_END, &status, 0
@@ -333,7 +345,7 @@ void Launch()
         return;
     }
 
-    memcpy(
+    std::memcpy(
         reinterpret_cast<void*>(IOS_BOOT_ADDRESS), s_bootArcData + file->offset,
         file->size
     );
@@ -413,7 +425,7 @@ void Launch()
         case TWM_FUNCTION_IMPORT:
             // Patch the stub function to a branch
             WriteU32(
-                importTable[i].stub | 0xC0000000,
+                importTable[i].stub,
                 0x48000000 | ((address - u32(importTable[i].stub)) & 0x03FFFFFC)
             );
             break;
@@ -421,7 +433,7 @@ void Launch()
         case TWM_FUNCTION_REPLACE:
             // Patch the replaced function to a branch
             WriteU32(
-                address | 0xC0000000,
+                address,
                 0x48000000 | ((u32(importTable[i].stub) - address) & 0x03FFFFFC)
             );
             break;
@@ -446,7 +458,6 @@ void Launch()
     mem1[0xF0 / 4] = 0x01800000;
     mem1[0xF8 / 4] = 0x0E7BE2C0;
     mem1[0xFC / 4] = 0x2B73A840;
-    CPUCache::DCFlush(mem1, 0x100);
 
     u32 time0 = ReadU32(0x800030D8);
     u32 time1 = ReadU32(0x800030DC);
@@ -480,7 +491,8 @@ void Launch()
     mem1[0x3158 / 4] = 0x0000FF01;
     mem1[0x315C / 4] = 0x80AD0113;
     mem1[0x3188 / 4] = 0xFFFF | ((s_shopTmd.iosTitleId & 0xFFFF) << 16);
-    CPUCache::DCFlush(mem1 + 0x3000 / 4, 0x400);
+
+    CPUCache::FlushEntireCache(false);
 
     ((void (*)(void)) s_shopDol.entryPoint)();
 }

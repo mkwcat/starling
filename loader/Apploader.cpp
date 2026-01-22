@@ -1,9 +1,9 @@
 #include "Apploader.hpp"
+#include "DI_IPC.hpp"
 #include <AddressMap.h>
 #include <CPUCache.hpp>
 #include <DI.hpp>
 #include <DOL.hpp>
-#include <Import_RVL_OS.h>
 #include <LoMem.hpp>
 #include <Log.hpp>
 #include <cstring>
@@ -41,15 +41,14 @@ struct PartitionOffsets {
 
 extern "C" void RunDOL(DOL* dol);
 
+namespace Channel
+{
+extern void ShutdownForApploader();
+}
+
 static void ShutdownOS()
 {
-    __OSUnRegisterStateEvent();
-
-    OSDisableScheduler();
-    __OSShutdownDevices(6);
-    OSEnableScheduler();
-
-    OSDisableInterrupts();
+    Channel::ShutdownForApploader();
 
     for (s32 i = 0; i < 32; i++) {
         IOS_Close(i);
@@ -58,12 +57,12 @@ static void ShutdownOS()
 
 void Apploader::Load()
 {
-    DI di("/dev/di");
+    DI::IPC di("/dev/di");
 
     DI::DiskID* diskID = reinterpret_cast<DI::DiskID*>(0x80000000);
 
     auto retDi = di.ReadDiskID(diskID);
-    if (retDi == DI::DIError::Drive) {
+    if (retDi == DI::DIError::DRIVE) {
         // The drive probably hasn't been spun up yet
         retDi = di.Reset(true);
         if (retDi == DI::DIError::OK) {

@@ -1,5 +1,5 @@
-// DeviceEmuFS.hpp - Emulated IOS filesystem RM
-//   Written by Star
+// Device_EmuFS.hpp - Emulated IOS filesystem RM
+//   Written by MikeIsAStar
 //   Written by Palapeli
 //
 // SPDX-License-Identifier: GPL-2.0-only
@@ -8,7 +8,7 @@
 
 #include <Types.h>
 
-namespace DeviceEmuFS
+namespace Device::EmuFS
 {
 
 void Init();

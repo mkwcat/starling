@@ -5,9 +5,7 @@
 
 #include "DiskManager.hpp"
 #include "Config.hpp"
-#include "DeviceStarling.hpp"
 #include "SDCard.hpp"
-#include "System.hpp"
 #include <Console.hpp>
 #include <Log.hpp>
 #include <Types.h>
@@ -70,7 +68,7 @@ void DiskManager::SetError(u32 devId)
     m_devices[devId].error = true;
 }
 
-FATFS* DiskManager::GetFilesystem(u32 devId)
+FAT::FATFS* DiskManager::GetFilesystem(u32 devId)
 {
     assert(devId < DeviceCount);
 
@@ -106,9 +104,9 @@ void DiskManager::WriteToLog(const char* str, u32 len)
     if (!IsLogEnabled())
         return;
 
-    UINT bw = 0;
-    f_write(&m_logFile, str, len, &bw);
-    f_sync(&m_logFile);
+    FAT::UINT bw = 0;
+    FAT::f_write(&m_logFile, str, len, &bw);
+    FAT::f_sync(&m_logFile);
 }
 
 bool DiskManager::DeviceInit(u32 devId)
@@ -440,8 +438,9 @@ void DiskManager::UpdateHandle(u32 devId)
     assert(devId < DeviceCount);
     DeviceHandle* dev = &m_devices[devId];
 
-    if (!dev->enabled)
+    if (!dev->enabled) {
         return;
+    }
 
     if (std::holds_alternative<SDCard>(dev->disk)) {
         dev->inserted = std::get<SDCard>(dev->disk).IsInserted();
@@ -468,8 +467,8 @@ void DiskManager::UpdateHandle(u32 devId)
         char str[16] = "0:";
         str[0] = devId + '0';
 
-        FRESULT fret = f_unmount(str);
-        if (fret != FR_OK) {
+        FAT::FRESULT fret = FAT::f_unmount(str);
+        if (fret != FAT::FR_OK) {
             PRINT(
                 IOS_DevMgr, ERROR, "Failed to unmount device %d: %d", devId,
                 fret
@@ -497,8 +496,8 @@ void DiskManager::UpdateHandle(u32 devId)
         char str[16] = "0:";
         str[0] = devId + '0';
 
-        FRESULT fret = f_mount(&dev->fs, str, 0);
-        if (fret != FR_OK) {
+        FAT::FRESULT fret = FAT::f_mount(&dev->fs, str, 0);
+        if (fret != FAT::FR_OK) {
             PRINT(
                 IOS_DevMgr, ERROR, "Failed to mount device %d: %d", devId, fret
             );
@@ -531,8 +530,9 @@ bool DiskManager::OpenLogFile()
     char path[16] = "0:log.txt";
     path[0] = m_logDevice + '0';
 
-    auto fret = f_open(&m_logFile, path, FA_CREATE_ALWAYS | FA_WRITE);
-    if (fret != FR_OK) {
+    FAT::FRESULT fret =
+        FAT::f_open(&m_logFile, path, FA_CREATE_ALWAYS | FA_WRITE);
+    if (fret != FAT::FR_OK) {
         PRINT(IOS_DevMgr, ERROR, "Failed to open log file: %d", fret);
         return false;
     }

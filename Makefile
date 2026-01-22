@@ -107,7 +107,7 @@ CFLAGS   := $(INCLUDE) -O1 -fomit-frame-pointer \
             -fno-builtin-memcpy -fno-builtin-memset \
             $(WFLAGS)
 
-CXXFLAGS := $(CFLAGS) -std=c++20 -fno-rtti
+CXXFLAGS := $(CFLAGS) -std=c++23 -fno-rtti
 
 AFLAGS   := -x assembler-with-cpp
 

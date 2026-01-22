@@ -61,7 +61,7 @@ static bool ProcessBool(const char* value)
     return not std::strcmp(value, "true") or not std::strcmp(value, "yes");
 }
 
-static u32 ProcessInt(u32 defaultv, const char* value)
+static u32 ProcessInt(u32 fallback, const char* value)
 {
     assert(value != nullptr);
 
@@ -77,7 +77,7 @@ static u32 ProcessInt(u32 defaultv, const char* value)
             } else if (value[i] >= 'a' and value[i] <= 'f') {
                 result = (result << 4) | (value[i] - 'a' + 10);
             } else {
-                result = defaultv;
+                result = fallback;
                 break;
             }
         }
@@ -87,7 +87,7 @@ static u32 ProcessInt(u32 defaultv, const char* value)
             if (value[i] >= '0' and value[i] <= '9') {
                 result = (result * 10) + (value[i] - '0');
             } else {
-                result = defaultv;
+                result = fallback;
                 break;
             }
         }

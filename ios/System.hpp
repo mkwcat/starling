@@ -9,7 +9,10 @@
 #include <Util.h>
 #include <cstring>
 
-class DeviceStarling;
+namespace Device
+{
+class Starling;
+}
 
 class System
 {
@@ -59,7 +62,7 @@ public:
     /**
      * Get the DeviceStarling instance.
      */
-    static DeviceStarling* GetDeviceStarling()
+    static Device::Starling* GetDeviceStarling()
     {
         return s_deviceStarling;
     }
@@ -79,5 +82,5 @@ public:
 private:
     static s32 s_heapId;
 
-    static DeviceStarling* s_deviceStarling;
+    static Device::Starling* s_deviceStarling;
 };

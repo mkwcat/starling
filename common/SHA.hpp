@@ -31,11 +31,11 @@ private:
     {
         IOS::IOVector<1, 2> vec;
         vec.in[0].data = data;
-        vec.in[0].len = len;
+        vec.in[0].size = len;
         vec.out[0].data = reinterpret_cast<void*>(ctx);
-        vec.out[0].len = sizeof(Context);
+        vec.out[0].size = sizeof(Context);
         vec.out[1].data = hashOut;
-        vec.out[1].len = hashOut ? 0x14 : 0;
+        vec.out[1].size = hashOut ? 0x14 : 0;
 
         return m_rm.Ioctlv(cmd, vec);
     }
