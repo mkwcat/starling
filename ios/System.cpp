@@ -1,9 +1,10 @@
 // System.cpp - Starling IOS system
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0-only
 
 #include "System.hpp"
+
 #include <AES.hpp>
 #include <Config.hpp>
 #include <Console.hpp>
@@ -27,16 +28,17 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 Device::Starling* System::s_deviceStarling;
 
 /**
  * Abort the IOS module.
  */
-void System::Abort()
-{
+[[noreturn]]
+void System::Abort() {
     char report[256];
-    snprintf(report, sizeof(report), "Thread: %d\n", IOS_GetThreadId());
+    std::snprintf(report, sizeof(report), "Thread: %d\n", static_cast<int>(IOS_GetThreadId()));
 
     Console::Print("E[IOS Abort] Abort was called!\n");
     Console::Print(report);
@@ -46,79 +48,74 @@ void System::Abort()
     }
 }
 
-void abort()
-{
+[[noreturn]]
+void std::abort() noexcept {
     System::Abort();
-    __builtin_unreachable();
+    std::unreachable();
 }
 
-void __assert_func(
-    const char* file, int line, const char* func, const char* expr
-)
-{
+[[noreturn]]
+void std::__::stored_assert::abort() const {
     char report[256];
-    snprintf(
+    std::snprintf(
         report, sizeof(report),
         "Expression: %s\n"
         "File: %s\n"
         "Line: %d\n"
-        "Function: %s\n"
         "LR: %08X\n",
-        expr, file, line, func,
-        reinterpret_cast<unsigned>(__builtin_return_address(0))
+        expr, file, line, reinterpret_cast<unsigned>(__builtin_return_address(0))
     );
 
-    Console::Print("E[IOS AssertFail] Assertion failed:\n");
+    Console::Print("E[IOS abort] Assertion failed:\n");
     Console::Print(report);
-    // TODO: Application exit
-    IOS_CancelThread(0, 0);
-    while (true) {
-    }
+    std::abort();
 }
 
 bool s_timerStarted = false;
-u8 s_timerIndex = 0;
-u64 s_baseEpoch = 0;
+u8   s_timerIndex   = 0;
+u64  s_baseEpoch    = 0;
 
 struct {
     u32 m_timer = 0;
-    u64 m_tick = 0;
+    u64 m_tick  = 0;
 } s_timerCtx[2];
 
-static u64 DiffTicks(u64 tick0, u64 tick1)
-{
+static u64 DiffTicks(
+    u64 tick0, u64 tick1
+) {
     return tick1 < tick0 ? u64(-1) - tick0 + tick1 : tick1 - tick0;
 }
 
-static s32 TimerThreadEntry([[maybe_unused]] void* arg)
-{
+static s32 TimerThreadEntry(
+    [[maybe_unused]] void* arg
+) {
     // 32 minute interval
     static constexpr u32 TimerInterval = 1000 * (60 * 32);
 
     while (true) {
         System::SleepUsec(TimerInterval);
 
-        u8 prev = s_timerIndex;
-        u8 next = prev ^ 1;
+        u8  prev = s_timerIndex;
+        u8  next = prev ^ 1;
 
         u32 prevTimer = s_timerCtx[prev].m_timer;
         u32 nextTimer = HWRegRead<ACR::TIMER>();
 
-        s_timerCtx[next].m_tick =
-            s_timerCtx[prev].m_tick + DiffTicks(prevTimer, nextTimer);
+        s_timerCtx[next].m_tick  = s_timerCtx[prev].m_tick + DiffTicks(prevTimer, nextTimer);
         s_timerCtx[next].m_timer = nextTimer;
-        s_timerIndex = next;
+        s_timerIndex             = next;
     }
 }
 
 /**
  * Initialize the internal clock used for file times.
  */
-void System::SetTime(u32 hwTimerVal, u64 epoch)
-{
+void System::SetTime(
+    u32 hwTimerVal, u64 epoch
+) {
     s_timerCtx[s_timerIndex].m_timer = hwTimerVal;
-    s_timerCtx[s_timerIndex].m_tick = 0;
-    s_baseEpoch = epoch;
+    s_timerCtx[s_timerIndex].m_tick  = 0;
+    s_baseEpoch                      = epoch;
 
     if (!s_timerStarted) {
         s_timerStarted = true;
@@ -129,11 +126,9 @@ void System::SetTime(u32 hwTimerVal, u64 epoch)
 /**
  * Get the internal clock value.
  */
-u64 System::GetTime()
-{
-    u8 i = s_timerIndex;
-    u64 timeNow = s_timerCtx[i].m_tick +
-                  DiffTicks(s_timerCtx[i].m_timer, HWRegRead<ACR::TIMER>());
+u64 System::GetTime() {
+    u8  i       = s_timerIndex;
+    u64 timeNow = s_timerCtx[i].m_tick + DiffTicks(s_timerCtx[i].m_timer, HWRegRead<ACR::TIMER>());
 
     return s_baseEpoch + (timeNow / 1898614);
 }
@@ -141,12 +136,14 @@ u64 System::GetTime()
 /**
  * Sleep for the specified amount of microseconds.
  */
-void System::SleepUsec(u32 usec)
-{
-    if (usec == 0)
+void System::SleepUsec(
+    u32 usec
+) {
+    if (usec == 0) {
         return;
+    }
 
-    u32 queueData;
+    u32       queueData;
     const s32 queue = IOS_CreateMessageQueue(&queueData, 1);
     assert(queue >= 0);
 
@@ -164,18 +161,19 @@ void System::SleepUsec(u32 usec)
     assert(ret == IOS::IOSError::OK);
 }
 
-void usleep(unsigned int usec)
-{
+void usleep(
+    unsigned int usec
+) {
     System::SleepUsec(usec);
 }
 
 /**
  * Write a 32-bit value to kernel-only memory.
  */
-void System::PrivilegedWrite(u32 address, u32 value)
-{
-    const s32 queue =
-        IOS_CreateMessageQueue(reinterpret_cast<u32*>(address), 0x40000000);
+void System::PrivilegedWrite(
+    u32 address, u32 value
+) {
+    const s32 queue = IOS_CreateMessageQueue(reinterpret_cast<u32*>(address), 0x40000000);
     assert(queue >= 0);
 
     s32 ret = IOS_SendMessage(queue, value, 0);
@@ -188,11 +186,12 @@ void System::PrivilegedWrite(u32 address, u32 value)
 /**
  * System thread entry point. This thread runs under system mode.
  */
-s32 System::ThreadEntry([[maybe_unused]] void* arg)
-{
+s32 System::ThreadEntry(
+    [[maybe_unused]] void* arg
+) {
     SHA::s_instance = new SHA();
     AES::s_instance = new AES();
-    ES::s_instance = new ES();
+    ES::s_instance  = new ES();
 
     Kernel::ImportKoreanCommonKey();
 
@@ -223,8 +222,7 @@ alignas(32) static u8 s_systemThreadStack[0x1000];
 /**
  * IOS module entry point.
  */
-void System::Entry()
-{
+void System::Entry() {
     Console::Reinit();
     Console::Print("I[IOS_Loader] Launching IOS Module... OK\n");
     PRINT(IOS, INFO, "> Enter IOS Module");
@@ -241,7 +239,7 @@ void System::Entry()
     // Enable log mutex as we can now allocate memory for it
     Log::g_useMutex = true;
 
-    Config::s_instance = new Config();
+    Config::s_instance       = new Config();
     System::s_deviceStarling = new Device::Starling();
 
     // Run C++ static constructors
@@ -249,8 +247,7 @@ void System::Entry()
         typedef void (*CtorFunc)(void);
         extern CtorFunc _init_array_start[], _init_array_end[];
 
-        for (CtorFunc* ctor = _init_array_start; ctor != _init_array_end;
-             ctor++) {
+        for (CtorFunc* ctor = _init_array_start; ctor != _init_array_end; ctor++) {
             (*ctor)();
         }
     }
@@ -259,9 +256,7 @@ void System::Entry()
     {
         s32 ret = IOS_CreateThread(
             System::ThreadEntry, nullptr,
-            reinterpret_cast<u32*>(
-                s_systemThreadStack + sizeof(s_systemThreadStack)
-            ),
+            reinterpret_cast<u32*>(s_systemThreadStack + sizeof(s_systemThreadStack)),
             sizeof(s_systemThreadStack), 80, true
         );
         assert(ret >= 0);
@@ -275,8 +270,9 @@ void System::Entry()
     }
 }
 
-extern "C" s32 Entry([[maybe_unused]] void* arg)
-{
+extern "C" s32 Entry(
+    [[maybe_unused]] void* arg
+) {
     System::Entry();
     return IOS::IOSError::OK;
 }

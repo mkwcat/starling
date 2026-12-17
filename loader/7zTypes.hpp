@@ -7,10 +7,12 @@
 #ifdef _WIN32
 /* #include <windows.h> */
 #else
-#include <errno.h>
+#include <cerrno>
 #endif
 
-#include <stddef.h>
+#include <cstddef>
+
+using namespace std;
 
 #include <AddressMap.h>
 
@@ -394,10 +396,10 @@ typedef struct
 {
   ILookInStream vt;
   const ISeekInStream *realStream;
- 
+
   size_t pos;
   size_t size; /* it's data size */
-  
+
   /* the following variables must be set outside */
   Byte *buf;
   size_t bufSize;

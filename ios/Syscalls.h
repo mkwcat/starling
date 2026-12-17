@@ -1,5 +1,5 @@
 // Syscalls.h - IOS system call definitions
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0-only
 

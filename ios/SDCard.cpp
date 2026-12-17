@@ -7,20 +7,20 @@
 // - https://github.com/devkitPro/libogc/blob/master/libogc/wiisd.c
 
 #include "SDCard.hpp"
+
 #include <IOS.hpp>
 #include <Log.hpp>
 #include <Syscalls.h>
 #include <algorithm>
-#include <stdalign.h>
-#include <string.h>
+#include <cstring>
 
 enum {
-    IOCTL_WRITE_HCR = 0x1,
-    IOCTL_READ_HCR = 0x2,
-    IOCTL_RESET_CARD = 0x4,
-    IOCTL_SET_CLOCK = 0x6,
+    IOCTL_WRITE_HCR    = 0x1,
+    IOCTL_READ_HCR     = 0x2,
+    IOCTL_RESET_CARD   = 0x4,
+    IOCTL_SET_CLOCK    = 0x6,
     IOCTL_SEND_COMMAND = 0x7,
-    IOCTL_GET_STATUS = 0xB,
+    IOCTL_GET_STATUS   = 0xB,
 };
 
 enum {
@@ -29,8 +29,8 @@ enum {
 
 enum {
     STATUS_CARD_INSERTED = 1 << 0,
-    STATUS_TYPE_MEMORY = 1 << 16,
-    STATUS_TYPE_SDHC = 1 << 20,
+    STATUS_TYPE_MEMORY   = 1 << 16,
+    STATUS_TYPE_SDHC     = 1 << 20,
 };
 
 enum {
@@ -51,11 +51,11 @@ typedef struct {
 } RegOp;
 
 enum {
-    CMD_SELECT = 7,
-    CMD_SET_BLOCKLEN = 16,
-    CMD_READ_MULTIPLE_BLOCK = 18,
+    CMD_SELECT               = 7,
+    CMD_SET_BLOCKLEN         = 16,
+    CMD_READ_MULTIPLE_BLOCK  = 18,
     CMD_WRITE_MULTIPLE_BLOCK = 25,
-    CMD_APP_CMD = 55,
+    CMD_APP_CMD              = 55,
 };
 
 enum {
@@ -63,26 +63,25 @@ enum {
 };
 
 enum {
-    RESPONSE_TYPE_R1 = 0x1,
+    RESPONSE_TYPE_R1  = 0x1,
     RESPONSE_TYPE_R1B = 0x2,
 };
 
 typedef struct {
-    u32 command;
-    u32 commandType;
-    u32 responseType;
-    u32 arg;
-    u32 blockCount;
-    u32 blockSize;
+    u32   command;
+    u32   commandType;
+    u32   responseType;
+    u32   arg;
+    u32   blockCount;
+    u32   blockSize;
     void* buffer;
-    u32 isDma;
-    u32 _20;
+    u32   isDma;
+    u32   _20;
 } Request;
 
 static_assert(sizeof(Request) == 0x24);
 
-SDCard::SDCard()
-{
+SDCard::SDCard() {
     m_ok = false;
 
     if (m_fd < 0) {
@@ -90,10 +89,7 @@ SDCard::SDCard()
     }
 
     if (m_fd < 0) {
-        PRINT(
-            IOS_SDCard, ERROR,
-            "Failed to open /dev/sdio/slot0: Returned error %i", m_fd
-        );
+        PRINT(IOS_SDCard, ERROR, "Failed to open /dev/sdio/slot0: Returned error %i", m_fd);
         return;
     }
 
@@ -104,8 +100,7 @@ SDCard::SDCard()
     return;
 }
 
-SDCard::~SDCard()
-{
+SDCard::~SDCard() {
     if (m_fd > 0) {
         IOS_Close(m_fd);
         m_fd = -1;
@@ -117,8 +112,7 @@ SDCard::~SDCard()
     }
 }
 
-bool SDCard::ResetCard()
-{
+bool SDCard::ResetCard() {
     alignas(0x20) u32 out;
 
     if (IOS_Ioctl(m_fd, IOCTL_RESET_CARD, nullptr, 0, &out, sizeof(out)) < 0) {
@@ -131,8 +125,9 @@ bool SDCard::ResetCard()
     return true;
 }
 
-bool SDCard::GetStatus(u32* status)
-{
+bool SDCard::GetStatus(
+    u32* status
+) {
     alignas(0x20) u32 out;
 
     if (IOS_Ioctl(m_fd, IOCTL_GET_STATUS, nullptr, 0, &out, sizeof(out)) < 0) {
@@ -144,25 +139,21 @@ bool SDCard::GetStatus(u32* status)
     return true;
 }
 
-bool SDCard::ReadHCR(u8 reg, u8 size, u32* val)
-{
+bool SDCard::ReadHCR(
+    u8 reg, u8 size, u32* val
+) {
     alignas(0x20) RegOp regOp = {
-        .reg = reg,
-        ._04 = 0,
-        ._08 = 0,
+        .reg  = reg,
+        ._04  = 0,
+        ._08  = 0,
         .size = size,
-        .val = 0,
-        ._14 = 0,
+        .val  = 0,
+        ._14  = 0,
     };
     alignas(0x20) u32 out;
 
-    if (IOS_Ioctl(
-            m_fd, IOCTL_READ_HCR, &regOp, sizeof(regOp), &out, sizeof(out)
-        ) < 0) {
-        PRINT(
-            IOS_SDCard, ERROR, "Failed to read host controller register 0x%X",
-            reg
-        );
+    if (IOS_Ioctl(m_fd, IOCTL_READ_HCR, &regOp, sizeof(regOp), &out, sizeof(out)) < 0) {
+        PRINT(IOS_SDCard, ERROR, "Failed to read host controller register 0x%X", reg);
         return false;
     }
 
@@ -170,31 +161,29 @@ bool SDCard::ReadHCR(u8 reg, u8 size, u32* val)
     return true;
 }
 
-bool SDCard::WriteHCR(u8 reg, u8 size, u32 val)
-{
+bool SDCard::WriteHCR(
+    u8 reg, u8 size, u32 val
+) {
     alignas(0x20) RegOp regOp = {
-        .reg = reg,
-        ._04 = 0,
-        ._08 = 0,
+        .reg  = reg,
+        ._04  = 0,
+        ._08  = 0,
         .size = size,
-        .val = val,
-        ._14 = 0,
+        .val  = val,
+        ._14  = 0,
     };
 
-    if (IOS_Ioctl(m_fd, IOCTL_WRITE_HCR, &regOp, sizeof(regOp), nullptr, 0) <
-        0) {
-        PRINT(
-            IOS_SDCard, ERROR,
-            "Failed to write to host controller register 0x%X", reg
-        );
+    if (IOS_Ioctl(m_fd, IOCTL_WRITE_HCR, &regOp, sizeof(regOp), nullptr, 0) < 0) {
+        PRINT(IOS_SDCard, ERROR, "Failed to write to host controller register 0x%X", reg);
         return false;
     }
 
     return true;
 }
 
-bool SDCard::SetClock(u32 clock)
-{
+bool SDCard::SetClock(
+    u32 clock
+) {
     alignas(0x20) u32 in = clock;
 
     if (IOS_Ioctl(m_fd, IOCTL_SET_CLOCK, &in, sizeof(in), nullptr, 0) < 0) {
@@ -206,20 +195,19 @@ bool SDCard::SetClock(u32 clock)
 }
 
 bool SDCard::SendCommand(
-    u32 command, u32 commandType, u32 responseType, u32 arg, u32 blockCount,
-    u32 blockSize, void* buffer, u32* response
-)
-{
+    u32 command, u32 commandType, u32 responseType, u32 arg, u32 blockCount, u32 blockSize,
+    void* buffer, u32* response
+) {
     alignas(0x20) Request request = {
-        .command = command,
-        .commandType = commandType,
+        .command      = command,
+        .commandType  = commandType,
         .responseType = responseType,
-        .arg = arg,
-        .blockCount = blockCount,
-        .blockSize = blockSize,
-        .buffer = buffer,
-        .isDma = !!buffer,
-        ._20 = 0,
+        .arg          = arg,
+        .blockCount   = blockCount,
+        .blockSize    = blockSize,
+        .buffer       = buffer,
+        .isDma        = !!buffer,
+        ._20          = 0,
     };
     alignas(0x20) u32 out[4];
 
@@ -240,21 +228,14 @@ bool SDCard::SendCommand(
         };
         if (IOS_Ioctlv(m_fd, IOCTLV_SEND_COMMAND, 2, 1, vec) < 0) {
             if (command != CMD_SELECT) {
-                PRINT(
-                    IOS_SDCard, ERROR, "Failed to send command 0x%X", command
-                );
+                PRINT(IOS_SDCard, ERROR, "Failed to send command 0x%X", command);
             }
             return false;
         }
     } else {
-        if (IOS_Ioctl(
-                m_fd, IOCTL_SEND_COMMAND, &request, sizeof(request), &out,
-                sizeof(out)
-            ) < 0) {
+        if (IOS_Ioctl(m_fd, IOCTL_SEND_COMMAND, &request, sizeof(request), &out, sizeof(out)) < 0) {
             if (command != CMD_SELECT) {
-                PRINT(
-                    IOS_SDCard, ERROR, "Failed to send command 0x%X", command
-                );
+                PRINT(IOS_SDCard, ERROR, "Failed to send command 0x%X", command);
             }
             return false;
         }
@@ -266,8 +247,7 @@ bool SDCard::SendCommand(
     return true;
 }
 
-bool SDCard::Enable4BitBus()
-{
+bool SDCard::Enable4BitBus() {
     u32 val;
     if (!ReadHCR(HCR_HOST_CONTROL_1, sizeof(u8), &val)) {
         return false;
@@ -278,47 +258,32 @@ bool SDCard::Enable4BitBus()
     return WriteHCR(HCR_HOST_CONTROL_1, sizeof(u8), val);
 }
 
-bool SDCard::Select()
-{
-    return SendCommand(
-        CMD_SELECT, 3, RESPONSE_TYPE_R1B, m_rca << 16, 0, 0, nullptr, nullptr
-    );
+bool SDCard::Select() {
+    return SendCommand(CMD_SELECT, 3, RESPONSE_TYPE_R1B, m_rca << 16, 0, 0, nullptr, nullptr);
 }
 
-bool SDCard::Deselect()
-{
-    return SendCommand(
-        CMD_SELECT, 3, RESPONSE_TYPE_R1B, 0, 0, 0, nullptr, nullptr
-    );
+bool SDCard::Deselect() {
+    return SendCommand(CMD_SELECT, 3, RESPONSE_TYPE_R1B, 0, 0, 0, nullptr, nullptr);
 }
 
-bool SDCard::SetCardBlockLength(u32 blockLength)
-{
-    return SendCommand(
-        CMD_SET_BLOCKLEN, 3, RESPONSE_TYPE_R1, blockLength, 0, 0, nullptr,
-        nullptr
-    );
+bool SDCard::SetCardBlockLength(
+    u32 blockLength
+) {
+    return SendCommand(CMD_SET_BLOCKLEN, 3, RESPONSE_TYPE_R1, blockLength, 0, 0, nullptr, nullptr);
 }
 
-bool SDCard::EnableCard4BitBus()
-{
-    if (!SendCommand(
-            CMD_APP_CMD, 3, RESPONSE_TYPE_R1, m_rca << 16, 0, 0, nullptr,
-            nullptr
-        )) {
+bool SDCard::EnableCard4BitBus() {
+    if (!SendCommand(CMD_APP_CMD, 3, RESPONSE_TYPE_R1, m_rca << 16, 0, 0, nullptr, nullptr)) {
         return false;
     }
 
-    return SendCommand(
-        ACMD_SET_BUS_WIDTH, 3, RESPONSE_TYPE_R1, 0x2, 0, 0, nullptr, nullptr
-    );
+    return SendCommand(ACMD_SET_BUS_WIDTH, 3, RESPONSE_TYPE_R1, 0x2, 0, 0, nullptr, nullptr);
 }
 
 bool SDCard::TransferAligned(
     bool isWrite, u32 firstSector, u32 sectorCount, void* buffer
-)
-{
-    u32 command = isWrite ? CMD_WRITE_MULTIPLE_BLOCK : CMD_READ_MULTIPLE_BLOCK;
+) {
+    u32 command    = isWrite ? CMD_WRITE_MULTIPLE_BLOCK : CMD_READ_MULTIPLE_BLOCK;
     u32 firstBlock = m_isSdhc ? firstSector : firstSector * SECTOR_SIZE;
 
     if (isWrite) {
@@ -328,16 +293,16 @@ bool SDCard::TransferAligned(
     }
 
     return SendCommand(
-        command, 3, RESPONSE_TYPE_R1, firstBlock, sectorCount, SECTOR_SIZE,
-        buffer, nullptr
+        command, 3, RESPONSE_TYPE_R1, firstBlock, sectorCount, SECTOR_SIZE, buffer, nullptr
     );
 }
 
 bool SDCard::Transfer(
     bool isWrite, u32 firstSector, u32 sectorCount, void* buffer
-)
-{
+) {
     assert(buffer);
+
+    u8* ptr = static_cast<u8*>(buffer);
 
     if (!Select()) {
         return false;
@@ -346,20 +311,18 @@ bool SDCard::Transfer(
     while (sectorCount > 0) {
         u32 chunkSectorCount = std::min<u32>(sectorCount, TMP_SECTOR_COUNT);
         if (isWrite) {
-            memcpy(m_tmpBuffer, buffer, chunkSectorCount * SECTOR_SIZE);
+            std::memcpy(m_tmpBuffer, ptr, chunkSectorCount * SECTOR_SIZE);
         }
-        if (!TransferAligned(
-                isWrite, firstSector, chunkSectorCount, m_tmpBuffer
-            )) {
+        if (!TransferAligned(isWrite, firstSector, chunkSectorCount, m_tmpBuffer)) {
             Deselect();
             return false;
         }
         if (!isWrite) {
-            memcpy(buffer, m_tmpBuffer, chunkSectorCount * SECTOR_SIZE);
+            std::memcpy(ptr, m_tmpBuffer, chunkSectorCount * SECTOR_SIZE);
         }
         firstSector += chunkSectorCount;
         sectorCount -= chunkSectorCount;
-        buffer += chunkSectorCount * SECTOR_SIZE;
+        ptr += chunkSectorCount * SECTOR_SIZE;
     }
 
     Deselect();
@@ -367,8 +330,7 @@ bool SDCard::Transfer(
     return true;
 }
 
-bool SDCard::IsInserted()
-{
+bool SDCard::IsInserted() {
     u32 status;
     if (!GetStatus(&status)) {
         return false;
@@ -381,8 +343,7 @@ bool SDCard::IsInserted()
     return true;
 }
 
-bool SDCard::Init()
-{
+bool SDCard::Init() {
     if (!ResetCard()) {
         return false;
     }
@@ -431,17 +392,18 @@ bool SDCard::Init()
     return true;
 }
 
-u32 SDCard::GetSectorSize()
-{
+u32 SDCard::GetSectorSize() {
     return SECTOR_SIZE;
 }
 
-bool SDCard::ReadSectors(u32 firstSector, u32 sectorCount, void* buffer)
-{
+bool SDCard::ReadSectors(
+    u32 firstSector, u32 sectorCount, void* buffer
+) {
     return Transfer(false, firstSector, sectorCount, buffer);
 }
 
-bool SDCard::WriteSectors(u32 firstSector, u32 sectorCount, const void* buffer)
-{
+bool SDCard::WriteSectors(
+    u32 firstSector, u32 sectorCount, const void* buffer
+) {
     return Transfer(true, firstSector, sectorCount, const_cast<void*>(buffer));
 }

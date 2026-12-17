@@ -15,6 +15,7 @@
 // - https://github.com/devkitPro/libogc/blob/master/libogc/usbstorage.c
 
 #include "USBStorage.hpp"
+
 #include <Log.hpp>
 #include <USB.hpp>
 #include <Util.h>
@@ -31,12 +32,12 @@ enum {
 };
 
 enum {
-    SCSI_TEST_UNIT_READY = 0x0,
-    SCSI_REQUEST_SENSE = 0x3,
-    SCSI_INQUIRY = 0x12,
-    SCSI_READ_CAPACITY_10 = 0x25,
-    SCSI_READ_10 = 0x28,
-    SCSI_WRITE_10 = 0x2a,
+    SCSI_TEST_UNIT_READY      = 0x0,
+    SCSI_REQUEST_SENSE        = 0x3,
+    SCSI_INQUIRY              = 0x12,
+    SCSI_READ_CAPACITY_10     = 0x25,
+    SCSI_READ_10              = 0x28,
+    SCSI_WRITE_10             = 0x2a,
     SCSI_SYNCHRONIZE_CACHE_10 = 0x35,
 };
 
@@ -44,118 +45,117 @@ enum {
     SCSI_TYPE_DIRECT_ACCESS = 0x0,
 };
 
-USBStorage::USBStorage(USB* usb, USB::DeviceInfo info)
-{
-    m_buffer = (u8*) IOS::Alloc(0x4000);
-    m_usb = usb;
-    m_info = info;
+USBStorage::USBStorage(
+    USB* usb, USB::DeviceInfo info
+) {
+    m_buffer = static_cast<u8*>(IOS::Alloc(0x4000));
+    m_usb    = usb;
+    m_info   = info;
 }
 
-bool USBStorage::GetLunCount(u8* lunCount)
-{
+bool USBStorage::GetLunCount(
+    u8* lunCount
+) {
     u8 requestType = USB::CtrlType::Rec_Interface;
     requestType |= USB::CtrlType::ReqType_Class;
     requestType |= USB::CtrlType::Dir_Device2Host;
-    if (m_usb->WriteCtrlMsg(
-            m_id, requestType, MSC_GET_MAX_LUN, 0, m_interface, 0x1, m_buffer
-        ) != USB::USBError::OK) {
+    if (m_usb->WriteCtrlMsg(m_id, requestType, MSC_GET_MAX_LUN, 0, m_interface, 0x1, m_buffer) !=
+        USB::USBError::OK) {
         PRINT(IOS_USB, ERROR, "WriteCtrlMsg failed");
         return false;
     }
-    *lunCount = ReadU8(m_buffer) + 1;
+    *lunCount = ImmRead<u8>(m_buffer) + 1;
     return *lunCount >= 1 && *lunCount <= 16;
 }
 
 bool USBStorage::SCSITransfer(
     bool isWrite, u32 size, void* data, u8 lun, u8 cbSize, void* cb
-)
-{
+) {
     assert(!!size == !!data);
     assert(lun <= 16);
     assert(cbSize >= 1 && cbSize <= 16);
     assert(cb);
 
-    memset(m_buffer, 0, CSW_SIZE);
+    std::memset(m_buffer, 0, CSW_SIZE);
 
     m_tag++;
 
-    WriteU32LE(m_buffer + 0x0, 0x43425355);
-    WriteU32LE(m_buffer + 0x4, m_tag);
-    WriteU32LE(m_buffer + 0x8, size);
-    WriteU8(m_buffer + 0xC, !isWrite << 7);
-    WriteU8(m_buffer + 0xD, lun);
-    WriteU8(m_buffer + 0xE, cbSize);
-    memcpy(m_buffer + 0xF, cb, cbSize);
+    ImmWrite<u32, std::endian::little>(m_buffer + 0x0, 0x43425355);
+    ImmWrite<u32, std::endian::little>(m_buffer + 0x4, m_tag);
+    ImmWrite<u32, std::endian::little>(m_buffer + 0x8, size);
+    ImmWrite<u8>(m_buffer + 0xC, !isWrite << 7);
+    ImmWrite<u8>(m_buffer + 0xD, lun);
+    ImmWrite<u8>(m_buffer + 0xE, cbSize);
+    std::memcpy(m_buffer + 0xF, cb, cbSize);
 
-    if (m_usb->WriteBulkMsg(m_id, m_outEndpoint, CSW_SIZE, m_buffer) !=
-        USB::USBError::OK) {
+    if (m_usb->WriteBulkMsg(m_id, m_outEndpoint, CSW_SIZE, m_buffer) != USB::USBError::OK) {
         PRINT(IOS_USB, ERROR, "WriteBulkMsg failed");
         return false;
     }
+
+    u8* ptr = static_cast<u8*>(data);
 
     u32 remainingSize = size;
     while (remainingSize > 0) {
         u32 chunkSize = std::min<u32>(remainingSize, 0x4000);
         if (isWrite) {
-            memcpy(m_buffer, data, chunkSize);
+            std::memcpy(m_buffer, ptr, chunkSize);
         }
         if (m_usb->WriteBulkMsg(
-                m_id, isWrite ? m_outEndpoint : m_inEndpoint, chunkSize,
-                m_buffer
+                m_id, isWrite ? m_outEndpoint : m_inEndpoint, chunkSize, m_buffer
             ) != USB::USBError::OK) {
             PRINT(IOS_USB, ERROR, "WriteBulkMsg (2) failed");
             return false;
         }
         if (!isWrite) {
-            memcpy(data, m_buffer, chunkSize);
+            std::memcpy(ptr, m_buffer, chunkSize);
         }
         remainingSize -= chunkSize;
-        data += chunkSize;
+        ptr += chunkSize;
     }
 
-    memset(m_buffer, 0, CBW_SIZE);
+    std::memset(m_buffer, 0, CBW_SIZE);
 
-    if (m_usb->WriteBulkMsg(m_id, m_inEndpoint, CBW_SIZE, m_buffer) !=
-        USB::USBError::OK) {
+    if (m_usb->WriteBulkMsg(m_id, m_inEndpoint, CBW_SIZE, m_buffer) != USB::USBError::OK) {
         PRINT(IOS_USB, ERROR, "WriteBulkMsg (3) failed");
         return false;
     }
 
-    if (ReadU32LE(m_buffer + 0x0) != 0x53425355) {
+    if (ImmRead<u32, std::endian::little>(m_buffer + 0x0) != 0x53425355) {
         return false;
     }
-    if (ReadU32LE(m_buffer + 0x4) != m_tag) {
+    if (ImmRead<u32, std::endian::little>(m_buffer + 0x4) != m_tag) {
         return false;
     }
-    if (ReadU32LE(m_buffer + 0x8) != 0) {
+    if (ImmRead<u32, std::endian::little>(m_buffer + 0x8) != 0) {
         return false;
     }
-    if (ReadU8(m_buffer + 0xC) != 0) {
+    if (ImmRead<u8>(m_buffer + 0xC) != 0) {
         return false;
     }
 
     return true;
 }
 
-bool USBStorage::TestUnitReady(u8 lun)
-{
+bool USBStorage::TestUnitReady(
+    u8 lun
+) {
     u8 cmd[6] = {0};
-    WriteU8(cmd + 0x0, SCSI_TEST_UNIT_READY);
+    ImmWrite<u8>(cmd + 0x0, SCSI_TEST_UNIT_READY);
 
     return SCSITransfer(false, 0, NULL, lun, sizeof(cmd), cmd);
 }
 
-bool USBStorage::Inquiry(u8 lun, u8* type)
-{
+bool USBStorage::Inquiry(
+    u8 lun, u8* type
+) {
     u8 response[36] = {0};
-    u8 cmd[6] = {0};
-    WriteU8(cmd + 0x0, SCSI_INQUIRY);
-    WriteU8(cmd + 0x1, lun << 5);
-    WriteU8(cmd + 0x4, sizeof(response));
+    u8 cmd[6]       = {0};
+    ImmWrite<u8>(cmd + 0x0, SCSI_INQUIRY);
+    ImmWrite<u8>(cmd + 0x1, lun << 5);
+    ImmWrite<u8>(cmd + 0x4, sizeof(response));
 
-    if (!SCSITransfer(
-            false, sizeof(response), response, lun, sizeof(cmd), cmd
-        )) {
+    if (!SCSITransfer(false, sizeof(response), response, lun, sizeof(cmd), cmd)) {
         return false;
     }
 
@@ -163,8 +163,9 @@ bool USBStorage::Inquiry(u8 lun, u8* type)
     return true;
 }
 
-bool USBStorage::InitLun(u8 lun)
-{
+bool USBStorage::InitLun(
+    u8 lun
+) {
     if (!TestUnitReady(lun)) {
         return false;
     }
@@ -176,16 +177,15 @@ bool USBStorage::InitLun(u8 lun)
     return type == SCSI_TYPE_DIRECT_ACCESS;
 }
 
-bool USBStorage::RequestSense(u8 lun)
-{
+bool USBStorage::RequestSense(
+    u8 lun
+) {
     u8 response[18] = {0};
-    u8 cmd[6] = {0};
-    WriteU8(cmd + 0x0, SCSI_REQUEST_SENSE);
-    WriteU8(cmd + 0x4, sizeof(response));
+    u8 cmd[6]       = {0};
+    ImmWrite<u8>(cmd + 0x0, SCSI_REQUEST_SENSE);
+    ImmWrite<u8>(cmd + 0x4, sizeof(response));
 
-    if (!SCSITransfer(
-            false, sizeof(response), response, lun, sizeof(cmd), cmd
-        )) {
+    if (!SCSITransfer(false, sizeof(response), response, lun, sizeof(cmd), cmd)) {
         return false;
     }
 
@@ -193,15 +193,16 @@ bool USBStorage::RequestSense(u8 lun)
     return true;
 }
 
-bool USBStorage::FindLun(u8 lunCount, u8* lun)
-{
+bool USBStorage::FindLun(
+    u8 lunCount, u8* lun
+) {
     for (*lun = 0; *lun < lunCount; (*lun)++) {
         for (u32 i = 0; i < 5; i++) {
             if (InitLun(*lun)) {
                 return true;
             }
 
-            // This can clear a UNIT ATTENTION condition
+            // This can clear a UNIT_ATTENTION condition
             RequestSense(*lun);
 
             System::SleepUsec(i * 10);
@@ -211,15 +212,14 @@ bool USBStorage::FindLun(u8 lunCount, u8* lun)
     return false;
 }
 
-bool USBStorage::ReadCapacity(u8 lun, u32* blockSize)
-{
+bool USBStorage::ReadCapacity(
+    u8 lun, u32* blockSize
+) {
     u8 response[8] = {0};
-    u8 cmd[10] = {0};
-    WriteU8(cmd, SCSI_READ_CAPACITY_10);
+    u8 cmd[10]     = {0};
+    ImmWrite<u8>(cmd, SCSI_READ_CAPACITY_10);
 
-    if (!SCSITransfer(
-            false, sizeof(response), response, lun, sizeof(cmd), cmd
-        )) {
+    if (!SCSITransfer(false, sizeof(response), response, lun, sizeof(cmd), cmd)) {
         return false;
     }
 
@@ -227,41 +227,38 @@ bool USBStorage::ReadCapacity(u8 lun, u32* blockSize)
     return true;
 }
 
-bool USBStorage::Init()
-{
+bool USBStorage::Init() {
     u8 numEndpoints = m_info.interface.numEndpoints;
     assert(numEndpoints <= 16);
     bool outFound = false;
-    bool inFound = false;
+    bool inFound  = false;
     for (u32 i = 0; i < numEndpoints; i++) {
         const USB::EndpointDescriptor* endpointDescriptor = &m_info.endpoint[i];
 
-        u8 transferType =
-            endpointDescriptor->attributes & USB::CtrlType::TransferType_Mask;
+        u8 transferType = endpointDescriptor->attributes & USB::CtrlType::TransferType_Mask;
         if (transferType != USB::CtrlType::TransferType_Bulk) {
             continue;
         }
 
-        u8 direction =
-            endpointDescriptor->endpointAddr & USB::CtrlType::Dir_Mask;
+        u8 direction = endpointDescriptor->endpointAddr & USB::CtrlType::Dir_Mask;
         if (!outFound && direction == USB::CtrlType::Dir_Host2Device) {
-            m_outEndpoint = endpointDescriptor->endpointAddr;
-            outFound = true;
+            m_outEndpoint   = endpointDescriptor->endpointAddr;
+            outFound        = true;
             m_maxPacketSize = endpointDescriptor->maxPacketSize;
         }
         if (!inFound && direction == USB::CtrlType::Dir_Device2Host) {
             m_inEndpoint = endpointDescriptor->endpointAddr;
-            inFound = true;
+            inFound      = true;
         }
     }
     if (!outFound || !inFound) {
         return false;
     }
 
-    u16 vendorId = m_info.device.vid;
+    u16 vendorId  = m_info.device.vid;
     u16 productId = m_info.device.pid;
     PRINT(IOS_USB, INFO, "USBStorage: Found device %x:%x", vendorId, productId);
-    m_id = m_info.devId;
+    m_id        = m_info.devId;
     m_interface = m_info.interface.ifNum;
 
     PRINT(IOS_USB, INFO, "USBStorage: Max packet size: %d", m_maxPacketSize);
@@ -290,22 +287,22 @@ bool USBStorage::Init()
     return true;
 }
 
-u32 USBStorage::SectorSize()
-{
+u32 USBStorage::SectorSize() {
     return m_blockSize;
 }
 
-bool USBStorage::ReadSectors(u32 firstSector, u32 sectorCount, void* buffer)
-{
+bool USBStorage::ReadSectors(
+    u32 firstSector, u32 sectorCount, void* buffer
+) {
     assert(sectorCount <= UINT16_MAX);
 
     for (u32 i = 0; i < 1; i++) {
         u8 cmd[10] = {0};
-        WriteU8(cmd + 0x0, SCSI_READ_10);
-        WriteU16(cmd + 0x2, firstSector >> 16);
-        WriteU16(cmd + 0x4, firstSector & 0xFFFF);
-        WriteU8(cmd + 0x7, sectorCount >> 8);
-        WriteU8(cmd + 0x8, sectorCount & 0xFF);
+        ImmWrite<u8>(cmd + 0x0, SCSI_READ_10);
+        ImmWrite<u16, std::endian::big>(cmd + 0x2, firstSector >> 16);
+        ImmWrite<u16, std::endian::big>(cmd + 0x4, firstSector & 0xFFFF);
+        ImmWrite<u8>(cmd + 0x7, sectorCount >> 8);
+        ImmWrite<u8>(cmd + 0x8, sectorCount & 0xFF);
 
         u32 size = sectorCount * m_blockSize;
         if (SCSITransfer(false, size, buffer, m_lun, sizeof(cmd), cmd)) {
@@ -320,22 +317,19 @@ bool USBStorage::ReadSectors(u32 firstSector, u32 sectorCount, void* buffer)
 
 bool USBStorage::WriteSectors(
     u32 firstSector, u32 sectorCount, const void* buffer
-)
-{
+) {
     assert(sectorCount <= UINT16_MAX);
 
     for (u32 i = 0; i < 1; i++) {
         u8 cmd[10] = {0};
-        WriteU8(cmd + 0x0, SCSI_WRITE_10);
-        WriteU16(cmd + 0x2, firstSector >> 16);
-        WriteU16(cmd + 0x4, firstSector & 0xFFFF);
-        WriteU8(cmd + 0x7, sectorCount >> 8);
-        WriteU8(cmd + 0x8, sectorCount & 0xFF);
+        ImmWrite<u8>(cmd + 0x0, SCSI_WRITE_10);
+        ImmWrite<u16, std::endian::big>(cmd + 0x2, firstSector >> 16);
+        ImmWrite<u16, std::endian::big>(cmd + 0x4, firstSector & 0xFFFF);
+        ImmWrite<u8>(cmd + 0x7, sectorCount >> 8);
+        ImmWrite<u8>(cmd + 0x8, sectorCount & 0xFF);
 
         u32 size = sectorCount * m_blockSize;
-        if (SCSITransfer(
-                true, size, const_cast<void*>(buffer), m_lun, sizeof(cmd), cmd
-            )) {
+        if (SCSITransfer(true, size, const_cast<void*>(buffer), m_lun, sizeof(cmd), cmd)) {
             return true;
         }
 
@@ -345,10 +339,9 @@ bool USBStorage::WriteSectors(
     return false;
 }
 
-bool USBStorage::Sync()
-{
+bool USBStorage::Sync() {
     u8 cmd[10] = {0};
-    WriteU8(cmd, SCSI_SYNCHRONIZE_CACHE_10);
+    ImmWrite<u8>(cmd, SCSI_SYNCHRONIZE_CACHE_10);
 
     return SCSITransfer(false, 0, NULL, m_lun, sizeof(cmd), cmd);
 }

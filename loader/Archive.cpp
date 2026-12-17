@@ -1,8 +1,9 @@
 #include "Archive.hpp"
+
 #include <cstring>
 
 struct FSTEntry {
-    u8 isDir : 8;
+    u8  isDir        : 8;
     u32 stringOffset : 24;
 
     union {
@@ -20,10 +21,11 @@ struct FSTEntry {
 
 static_assert(sizeof(FSTEntry) == 0xC);
 
-Archive::Archive(const u8* data, u32 size)
-  : m_data(data)
-  , m_size(size)
-{
+Archive::Archive(
+    const u8* data, u32 size
+)
+    : m_data(data)
+    , m_size(size) {
     m_ok = false;
 
     if (m_size < 0x20 + 0xC) {
@@ -44,13 +46,12 @@ Archive::Archive(const u8* data, u32 size)
         return;
     }
     m_entryCount = read<u32>(m_entriesOffset + 0x8);
-    if (m_entriesOffset + m_entryCount * 0xc > m_size ||
-        m_entryCount * 0xc > metadataSize) {
+    if (m_entriesOffset + m_entryCount * 0xc > m_size || m_entryCount * 0xc > metadataSize) {
         return;
     }
 
     m_stringsOffset = m_entriesOffset + m_entryCount * 0xc;
-    m_stringsSize = metadataSize - m_entryCount * 0xc;
+    m_stringsSize   = metadataSize - m_entryCount * 0xc;
     if (m_stringsOffset > m_size || m_stringsOffset + m_stringsSize > m_size) {
         return;
     }
@@ -58,14 +59,13 @@ Archive::Archive(const u8* data, u32 size)
     m_ok = true;
 }
 
-bool Archive::ok() const
-{
+bool Archive::ok() const {
     return m_ok;
 }
 
-std::variant<std::monostate, Archive::File, Archive::Dir>
-Archive::get(u32 entrynum) const
-{
+std::variant<std::monostate, Archive::File, Archive::Dir> Archive::get(
+    u32 entrynum
+) const {
     if (!ok()) {
         return std::monostate{};
     }
@@ -74,9 +74,9 @@ Archive::get(u32 entrynum) const
         return std::monostate{};
     }
 
-    u32 offset = m_entriesOffset + entrynum * 0xC;
-    u32 nameOffset = read<u32>(offset) & 0xFFFFFF;
-    std::optional<const char*> name = getString(m_stringsOffset + nameOffset);
+    u32                        offset     = m_entriesOffset + entrynum * 0xC;
+    u32                        nameOffset = read<u32>(offset) & 0xFFFFFF;
+    std::optional<const char*> name       = getString(m_stringsOffset + nameOffset);
     if (!name) {
         return std::monostate{};
     }
@@ -84,7 +84,7 @@ Archive::get(u32 entrynum) const
     u8 isDir = read<u8>(offset);
     if (isDir) {
         u32 parent = read<u32>(offset + 0x4);
-        u32 next = read<u32>(offset + 0x8);
+        u32 next   = read<u32>(offset + 0x8);
         if (parent >= m_entryCount || next > m_entryCount) {
             return std::monostate{};
         }
@@ -94,8 +94,8 @@ Archive::get(u32 entrynum) const
         return Dir{entrynum, *name, parent, next};
     } else {
         u32 startOffset = read<u32>(offset + 0x4);
-        u32 size = read<u32>(offset + 0x8);
-        u32 endOffset = startOffset + size;
+        u32 size        = read<u32>(offset + 0x8);
+        u32 endOffset   = startOffset + size;
         if (startOffset > m_size || endOffset > m_size) {
             return std::monostate{};
         }
@@ -103,17 +103,17 @@ Archive::get(u32 entrynum) const
     }
 }
 
-std::variant<std::monostate, Archive::File, Archive::Dir>
-Archive::get(const char* path) const
-{
-    u32 entrynum = 0;
-    auto entry = get(entrynum);
+std::variant<std::monostate, Archive::File, Archive::Dir> Archive::get(
+    const char* path
+) const {
+    u32  entrynum = 0;
+    auto entry    = get(entrynum);
 
     while (*path != '\0' && std::holds_alternative<Dir>(entry)) {
-        const char* sep = strchr(path, '/');
-        u32 length = sep ? sep - path : strlen(path);
+        const char* sep    = std::strchr(path, '/');
+        u32         length = sep ? sep - path : std::strlen(path);
 
-        Dir dir = std::get<Dir>(entry);
+        Dir         dir = std::get<Dir>(entry);
         for (entrynum = dir.entrynum + 1; entrynum < dir.next;) {
             entry = get(entrynum);
             std::optional<const char*> name{};
@@ -125,7 +125,7 @@ Archive::get(const char* path) const
             if (!name) {
                 return std::monostate{};
             }
-            if (!strncmp(*name, path, length)) {
+            if (!std::strncmp(*name, path, length)) {
                 break;
             }
             Dir* subdir = std::get_if<Dir>(&entry);
@@ -148,8 +148,9 @@ Archive::get(const char* path) const
     return entry;
 }
 
-std::optional<const char*> Archive::getString(u32 offset) const
-{
+std::optional<const char*> Archive::getString(
+    u32 offset
+) const {
     const char* string = reinterpret_cast<const char*>(m_data + offset);
     for (; offset < m_size; offset++) {
         if (read<char>(offset) == '\0') {

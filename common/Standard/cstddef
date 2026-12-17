@@ -1,0 +1,125 @@
+#pragma once
+
+namespace std {
+
+using ptrdiff_t   = __PTRDIFF_TYPE__;
+using size_t      = __SIZE_TYPE__;
+
+using max_align_t = struct alignas(
+    alignof(long double)
+) {};
+
+using nullptr_t = decltype(nullptr);
+
+enum class byte : unsigned char {};
+
+namespace __::cstddef {
+
+template <class T>
+concept integral =
+    __is_same_as(T, bool) || __is_same_as(T, char) || __is_same_as(T, signed char) ||
+    __is_same_as(T, unsigned char) || __is_same_as(T, wchar_t) || __is_same_as(T, char16_t) ||
+    __is_same_as(T, char32_t) || __is_same_as(T, short) || __is_same_as(T, unsigned short) ||
+    __is_same_as(T, int) || __is_same_as(T, unsigned int) || __is_same_as(T, long) ||
+    __is_same_as(T, unsigned long) || __is_same_as(T, long long) ||
+    __is_same_as(T, unsigned long long)
+#if defined(__SIZEOF_INT128__)
+    || __is_same_as(T, __int128) || __is_same_as(T, unsigned __int128)
+#endif
+    ;
+;
+
+} // namespace __::cstddef
+
+// byte type operations
+template <std::__::cstddef::integral IntType>
+constexpr std::byte& operator<<=(
+    std::byte& b, IntType shift
+) noexcept {
+    return b = static_cast<std::byte>(static_cast<unsigned char>(b) << shift);
+}
+
+template <std::__::cstddef::integral IntType>
+constexpr std::byte operator<<(
+    std::byte b, IntType shift
+) noexcept {
+    return static_cast<std::byte>(static_cast<unsigned char>(b) << shift);
+}
+
+template <std::__::cstddef::integral IntType>
+constexpr std::byte& operator>>=(
+    std::byte& b, IntType shift
+) noexcept {
+    return b = static_cast<std::byte>(static_cast<unsigned char>(b) >> shift);
+}
+
+template <std::__::cstddef::integral IntType>
+constexpr std::byte operator>>(
+    std::byte b, IntType shift
+) noexcept {
+    return static_cast<std::byte>(static_cast<unsigned char>(b) >> shift);
+}
+
+constexpr std::byte& operator|=(
+    std::byte& l, std::byte r
+) noexcept {
+    return l = static_cast<std::byte>(
+               static_cast<unsigned char>(l) | static_cast<unsigned char>(r)
+           );
+}
+
+constexpr std::byte operator|(
+    std::byte l, std::byte r
+) noexcept {
+    return static_cast<std::byte>(static_cast<unsigned char>(l) | static_cast<unsigned char>(r));
+}
+
+constexpr std::byte& operator&=(
+    std::byte& l, std::byte r
+) noexcept {
+    return l = static_cast<std::byte>(
+               static_cast<unsigned char>(l) & static_cast<unsigned char>(r)
+           );
+}
+
+constexpr std::byte operator&(
+    std::byte l, std::byte r
+) noexcept {
+    return static_cast<std::byte>(static_cast<unsigned char>(l) & static_cast<unsigned char>(r));
+}
+
+constexpr std::byte& operator^=(
+    std::byte& l, std::byte r
+) noexcept {
+    return l = static_cast<std::byte>(
+               static_cast<unsigned char>(l) ^ static_cast<unsigned char>(r)
+           );
+}
+
+constexpr std::byte operator^(
+    std::byte l, std::byte r
+) noexcept {
+    return static_cast<std::byte>(static_cast<unsigned char>(l) ^ static_cast<unsigned char>(r));
+}
+
+constexpr std::byte operator~(
+    std::byte b
+) noexcept {
+    return static_cast<std::byte>(~static_cast<unsigned char>(b));
+}
+
+template <std::__::cstddef::integral IntType>
+constexpr IntType to_integer(
+    std::byte b
+) noexcept {
+    return static_cast<IntType>(b);
+}
+
+} // namespace std
+
+#define NULL           nullptr
+#if __has_builtin(__offsetof)
+#define offsetof(P, D) __offsetof(P, D)
+#else
+#define offsetof(P, D) __builtin_offsetof(P, D)
+#endif

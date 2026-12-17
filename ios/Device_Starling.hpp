@@ -1,5 +1,5 @@
 // Device_Starling.hpp - IOS event resource manager
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0-only
 

@@ -1,5 +1,5 @@
 // DI_IPC.hpp - Drive Interface I/O
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0-only
 
@@ -8,15 +8,16 @@
 #include "DI.hpp"
 #include "DI_Forwarder.hpp"
 #include "Log.hpp"
+#include <new>
 
 /**
  * Disc Drive Interface for interfacing over IPC with an IOS resource manager.
  */
-class DI::IPC final : public DI::Forwarder
-{
+class DI::IPC final : public DI::Forwarder {
 public:
-    IPC(const char* path = "/dev/di")
-    {
+    IPC(
+        const char* path = "/dev/di"
+    ) {
         PRINT(DVD, ERROR, "Attemping open DI (path: \"%s\")", path);
 
         for (u32 i = 0; i < 16; i++) {
@@ -27,38 +28,25 @@ public:
         }
 
         if (m_di.GetFd() < 0) {
-            PRINT(
-                DVD, ERROR, "Failed to open DI (path: \"%s\"): %d", path,
-                m_di.GetFd()
-            );
+            PRINT(DVD, ERROR, "Failed to open DI (path: \"%s\"): %d", path, m_di.GetFd());
         }
     }
 
-    s32 GetFd() const
-    {
-        return m_di.GetFd();
-    }
+    s32 GetFd() const { return m_di.GetFd(); }
 
     DIError Ioctl(
         DICommand& block, DIIoctl cmd, void* out = nullptr, u32 outLen = 0
-    ) override
-    {
+    ) override {
         alignas(32) DICommand tmpBlock = block;
-        return static_cast<DIError>(
-            m_di.Ioctl(cmd, &tmpBlock, sizeof(DICommand), out, outLen)
-        );
+        return static_cast<DIError>(m_di.Ioctl(cmd, &tmpBlock, sizeof(DICommand), out, outLen));
     }
 
     DIError IoctlVec(
-        DICommand& block, DIIoctl cmd, u32 inCount, u32 outCount,
-        IOVector* vector
-    ) override
-    {
+        DICommand& block, DIIoctl cmd, u32 inCount, u32 outCount, IOVector* vector
+    ) override {
         alignas(32) DICommand tmpBlock = block;
-        vector[0] = {&tmpBlock, sizeof(tmpBlock)};
-        return static_cast<DIError>(
-            m_di.Ioctlv(cmd, inCount, outCount, vector)
-        );
+        vector[0]                      = {&tmpBlock, sizeof(tmpBlock)};
+        return static_cast<DIError>(m_di.Ioctlv(cmd, inCount, outCount, vector));
     }
 
     IOS::ResourceCtrl<DIIoctl> m_di;

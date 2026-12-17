@@ -1,6 +1,7 @@
 #include "Apploader.hpp"
 #include "Heap.hpp"
 #include "System.hpp"
+#include "cassert"
 #include <CPUCache.hpp>
 #include <Console.hpp>
 #include <IPC.h>
@@ -12,11 +13,15 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
-REPLACE(0x80006D60) //
+REPLACE(
+    0x80006D60
+) //
 
-int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
-{
+int main(
+    [[maybe_unused]] int argc, [[maybe_unused]] char** argv
+) {
     Heap::Init();
 
     // Enable log mutex as we can now allocate memory for it
@@ -31,14 +36,13 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
     return 0;
 }
 
-extern "C" void __eabi()
-{
-}
+extern "C" void __eabi() {}
 
-REPLACE(0x800746F8) //
+REPLACE(
+    0x800746F8
+) //
 
-void exit()
-{
+void exit() {
     Log::g_useMutex = false;
 
     PRINT(System, INFO, "> Exiting");
@@ -79,50 +83,52 @@ typedef void (*PFN_voidfunc)();
 __attribute__((section(".ctors"))) extern PFN_voidfunc _ctors_start[];
 __attribute__((section(".ctors"))) extern PFN_voidfunc _ctors_end[];
 
-IMPORT(0x800746B0) //
+IMPORT(
+    0x800746B0
+) //
 void __init_cpp();
 
-REPLACE(0x80074690) //
+REPLACE(
+    0x80074690
+) //
 
-void __init_user()
-{
+void __init_user() {
     g_useRvlIpc = true;
 
     __init_cpp();
 
-    for (PFN_voidfunc* ctor = _ctors_start; ctor != _ctors_end && *ctor;
-         ++ctor) {
+    for (PFN_voidfunc* ctor = _ctors_start; ctor != _ctors_end && *ctor; ++ctor) {
         (*ctor)();
     }
 }
 
-IMPORT(0x8006C30C) //
+IMPORT(
+    0x8006C30C
+) //
 void OSPanic(const char* file, int line, const char* format, ...);
 
-extern "C" void __assert_func(
-    const char* file, int line, [[maybe_unused]] const char* func,
-    const char* expr
-)
-{
+void std::__::stored_assert::abort() const {
     OSPanic(file, line, "%s", expr);
-    while (true) {
-    }
+    std::unreachable();
 }
 
-REPLACE(0x8006F834) //
+REPLACE(
+    0x8006F834
+) //
 
-void ConfigBATs()
-{
-}
+void ConfigBATs() {}
 
-IMPORT(0x800E66F8) //
+IMPORT(
+    0x800E66F8
+) //
 void someprintf(const char* str);
 
-void VReport(const char* source, const char* format, va_list args)
-{
+void VReport(
+    const char* source, const char* format, std::va_list args
+) {
     char str[80] = {};
 
-    vsnprintf(str, sizeof(str), format, args);
+    std::vsnprintf(str, sizeof(str), format, args);
 
     char* strPtr = str;
     while (*strPtr != '\0') {
@@ -132,10 +138,10 @@ void VReport(const char* source, const char* format, va_list args)
             endPtr = strPtr + std::strlen(strPtr);
         }
 
-        u32 curLen = std::distance(strPtr, endPtr);
+        u32  curLen = std::distance(strPtr, endPtr);
 
         char newStr[80] = {};
-        strncpy(newStr, strPtr, curLen);
+        std::strncpy(newStr, strPtr, curLen);
 
         Console::Print("I[");
         Console::Print(source);
@@ -150,38 +156,47 @@ void VReport(const char* source, const char* format, va_list args)
     }
 }
 
-REPLACE(0x800E6884) //
+REPLACE(
+    0x800E6884
+) //
 
-void RVL_vprintf(const char* format, va_list args)
-{
+void RVL_vprintf(
+    const char* format, std::va_list args
+) {
     VReport("OSReport", format, args);
 }
 
-REPLACE(0x800B2068) //
+REPLACE(
+    0x800B2068
+) //
 
-void WUD_DEBUGPrint(const char* format, ...)
-{
+void WUD_DEBUGPrint(
+    const char* format, ...
+) {
     (void) format;
 
 #if 0
-    va_list args;
+    std::va_list args;
     va_start(args, format);
     VReport("WUD_DEBUGPrint", format, args);
     va_end(args);
 #endif
 }
 
-REPLACE(0x80097F3C) //
+REPLACE(
+    0x80097F3C
+) //
 
-s32 ESP_GetTitleId([[maybe_unused]] u64* titleID)
-{
+s32 ESP_GetTitleId(
+    [[maybe_unused]] u64* titleID
+) {
     // Should fail on its own, but just to enforce it
     return -1017;
 }
 
 // Greatly improves init performance by disabling NWC24 code
-REPLACE(0x800739B0) //
+REPLACE(
+    0x800739B0
+) //
 
-void __OSInitNet()
-{
-}
+void __OSInitNet() {}

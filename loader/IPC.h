@@ -9,7 +9,7 @@ extern bool g_useRvlIpc;
 
 typedef struct {
     void* data;
-    u32 size;
+    u32   size;
 } IOVector;
 
 typedef struct {
@@ -23,15 +23,15 @@ typedef struct {
 
     union {
         struct {
-            uintptr_t path;
-            u32 mode;
-            u32 uid;
-            u16 gid;
+            std::uintptr_t path;
+            u32            mode;
+            u32            uid;
+            u16            gid;
         } open;
 
         struct {
-            uintptr_t data;
-            u32 size;
+            std::uintptr_t data;
+            u32            size;
         } read, write;
 
         struct {
@@ -40,18 +40,18 @@ typedef struct {
         } seek;
 
         struct {
-            u32 cmd;
-            uintptr_t in;
-            u32 in_size;
-            uintptr_t out;
-            u32 out_size;
+            u32            cmd;
+            std::uintptr_t in;
+            u32            in_size;
+            std::uintptr_t out;
+            u32            out_size;
         } ioctl;
 
         struct {
-            u32 cmd;
-            u32 in_count;
-            u32 out_count;
-            uintptr_t vec;
+            u32            cmd;
+            u32            in_count;
+            u32            out_count;
+            std::uintptr_t vec;
         } ioctlv;
 
         u32 args[5];
@@ -68,9 +68,7 @@ s32 IOS_Read(s32 fd, void* data, s32 size);
 
 s32 IOS_Write(s32 fd, const void* data, s32 size);
 
-s32 IOS_Ioctl(
-    s32 fd, u32 command, const void* in, u32 in_size, void* out, u32 out_size
-);
+s32 IOS_Ioctl(s32 fd, u32 command, const void* in, u32 in_size, void* out, u32 out_size);
 
 s32 IOS_Ioctlv(s32 fd, u32 command, u32 in_count, u32 out_count, IOVector* vec);
 

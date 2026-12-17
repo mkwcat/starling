@@ -24,11 +24,11 @@ SUFFIXES += .d
 # Project directory
 BUILD            := build
 LOADER_SOURCES   := loader
-LOADER_INCLUDES  := -Iloader -Icommon
+LOADER_INCLUDES  := -Iloader -Icommon -Icommon/Standard
 CHANNEL_SOURCES  := channel
-CHANNEL_INCLUDES := -Ichannel -Iloader -Icommon
+CHANNEL_INCLUDES := -Ichannel -Iloader -Icommon -Icommon/Standard
 IOS_SOURCES      := ios
-IOS_INCLUDES     := -Iios -Icommon
+IOS_INCLUDES     := -Iios -Icommon -Icommon/Standard
 COMMON_SOURCES   := common
 ASSETS           := $(wildcard assets/*)
 
@@ -100,14 +100,14 @@ DEPS             := $(LOADER_OFILES:.o=.d) $(CHANNEL_OFILES:.o=.d) $(IOS_OFILES:
 # Compiler flags
 WFLAGS   := -Wall -Wextra -Wno-unused-const-variable \
 	    -Wno-unused-function -Wno-pointer-arith -Wno-narrowing \
-	    -Wno-format-truncation -Werror
+	    -Wno-format-truncation  -Werror
 
 CFLAGS   := $(INCLUDE) -O1 -fomit-frame-pointer \
             -fno-exceptions -fverbose-asm -ffunction-sections -fdata-sections \
-            -fno-builtin-memcpy -fno-builtin-memset \
+	    -nostdinc -ffreestanding \
             $(WFLAGS)
 
-CXXFLAGS := $(CFLAGS) -std=c++23 -fno-rtti
+CXXFLAGS := $(CFLAGS) -std=c++23 -nostdinc++ -fno-rtti -Wno-delete-non-virtual-dtor
 
 AFLAGS   := -x assembler-with-cpp
 

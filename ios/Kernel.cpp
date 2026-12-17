@@ -1,9 +1,10 @@
 // Kernel.cpp - IOS kernel patching
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0-only
 
 #include "Kernel.hpp"
+
 #include "Config.hpp"
 #include "Device_EmuFS.hpp"
 #include "Syscalls.h"
@@ -33,9 +34,10 @@ ASM_THUMB_FUNCTION(static void IOSOpenStrncpyTrampoline(),
 
 // clang-format on
 
-extern "C" char* IOSOpenStrncpy(char* dest, const char* src, u32 num, s32 pid)
-{
-    strncpy(dest, src, num);
+extern "C" char* IOSOpenStrncpy(
+    char* dest, const char* src, u32 num, s32 pid
+) {
+    std::strncpy(dest, src, num);
 
     if (pid != 15) {
         // Not PPCBOOT pid
@@ -50,7 +52,7 @@ extern "C" char* IOSOpenStrncpy(char* dest, const char* src, u32 num, s32 pid)
         return dest;
     }
 
-    if (strncmp(src, "/dev/", sizeof("/dev/") - 1) != 0) {
+    if (std::strncmp(src, "/dev/", sizeof("/dev/") - 1) != 0) {
         // ISFS path
         if (Device::EmuFS::IsPathReplaced(src)) {
             dest[0] = '$';
@@ -59,75 +61,77 @@ extern "C" char* IOSOpenStrncpy(char* dest, const char* src, u32 num, s32 pid)
         return dest;
     }
 
-    if (!strncmp(
-            src, "/dev/starling/loader", sizeof("/dev/starling/loader") - 1
-        )) {
+    if (!std::strncmp(src, "/dev/starling/loader", sizeof("/dev/starling/loader") - 1)) {
         // Disallow opening the loader file RM, as it doesn't have a handler
         // anymore and will permanently lock the IPC thread
         dest[0] = 0;
         return dest;
     }
 
-    if (!strcmp(src, "/dev/flash") || !strcmp(src, "/dev/boot2")) {
+    if (!std::strcmp(src, "/dev/flash") || !std::strcmp(src, "/dev/boot2")) {
         // No
         dest[0] = 0;
         return dest;
     }
 
-    if (!strcmp(src, "/dev/fs")) {
+    if (!std::strcmp(src, "/dev/fs")) {
         dest[0] = '$';
         return dest;
     }
 
-    if (!strcmp(src, "/dev/es")) {
+    if (!std::strcmp(src, "/dev/es")) {
         dest[0] = '~';
         return dest;
     }
 
-    if (!strncmp(src, "/dev/di", 7)) {
+    if (!std::strncmp(src, "/dev/di", 7)) {
         dest[0] = '~';
     }
 
     return dest;
 }
 
-constexpr bool ValidJumptablePtr(u32 address)
-{
+constexpr bool ValidJumptablePtr(
+    u32 address
+) {
     return address >= 0xFFFF0040 && !(address & 3);
 }
 
-constexpr bool ValidKernelCodePtr(u32 address)
-{
+constexpr bool ValidKernelCodePtr(
+    u32 address
+) {
     return address >= 0xFFFF0040 && (address & 2) != 2;
 }
 
 template <class T>
-static inline T* ToUncached(T* address)
-{
+static inline T* ToUncached(
+    T* address
+) {
     return reinterpret_cast<T*>(reinterpret_cast<u32>(address) | 0x80000000);
 }
 
-constexpr u16 ThumbBLHi(u32 src, u32 dest)
-{
+constexpr u16 ThumbBLHi(
+    u32 src, u32 dest
+) {
     s32 diff = dest - (src + 4);
     return ((diff >> 12) & 0x7FF) | 0xF000;
 }
 
-constexpr u16 ThumbBLLo(u32 src, u32 dest)
-{
+constexpr u16 ThumbBLLo(
+    u32 src, u32 dest
+) {
     s32 diff = dest - (src + 4);
     return ((diff >> 1) & 0x7FF) | 0xF800;
 }
 
-static inline bool IsPPCRegion(const void* ptr)
-{
+static inline bool IsPPCRegion(
+    const void* ptr
+) {
     const u32 address = reinterpret_cast<u32>(ptr);
-    return (address < 0x01800000) ||
-           (address >= 0x10000000 && address < 0x13400000);
+    return (address < 0x01800000) || (address >= 0x10000000 && address < 0x13400000);
 }
 
-static u32 FindSyscallTable()
-{
+static u32 FindSyscallTable() {
     u32 undefinedHandler = ReadU32(0xFFFF0024);
     if (ReadU32(0xFFFF0004) != 0xE59FF018 || undefinedHandler < 0xFFFF0040 ||
         undefinedHandler >= 0xFFFFF000 || (undefinedHandler & 3) ||
@@ -150,8 +154,7 @@ static u32 FindSyscallTable()
 /**
  * Patch IOS_Open for device redirection.
  */
-void Kernel::PatchIOSOpen()
-{
+void Kernel::PatchIOSOpen() {
     PRINT(IOS, WARN, "The search for IOS_Open syscall");
 
     u32 jumptable = FindSyscallTable();
@@ -170,21 +173,15 @@ void Kernel::PatchIOSOpen()
     for (int i = 0; i < 0x180; i += 2) {
         if (ReadU16(addr - i) == 0x1C6A && ReadU16(addr - i - 2) == 0x58D0) {
             WriteU16(
-                addr - i + 2,
-                ThumbBLHi(
-                    addr - i + 2, (u32) ToUncached(&IOSOpenStrncpyTrampoline)
-                )
+                addr - i + 2, ThumbBLHi(addr - i + 2, (u32) ToUncached(&IOSOpenStrncpyTrampoline))
             );
             WriteU16(
-                addr - i + 4,
-                ThumbBLLo(
-                    addr - i + 2, (u32) ToUncached(&IOSOpenStrncpyTrampoline)
-                )
+                addr - i + 4, ThumbBLLo(addr - i + 2, (u32) ToUncached(&IOSOpenStrncpyTrampoline))
             );
 
             PRINT(
-                IOS, WARN, "Patched %08X = %04X%04X", addr - i + 2,
-                ReadU16(addr - i + 2), ReadU16(addr - i + 4)
+                IOS, WARN, "Patched %08X = %04X%04X", addr - i + 2, ReadU16(addr - i + 2),
+                ReadU16(addr - i + 4)
             );
 
             // IOS automatically aligns flush
@@ -198,8 +195,9 @@ void Kernel::PatchIOSOpen()
     PRINT(IOS, ERROR, "Could not find IOS_Open instruction to patch");
 }
 
-static bool CheckImportKeyFunction(u32 addr)
-{
+static bool CheckImportKeyFunction(
+    u32 addr
+) {
     if (ReadU16(addr) == 0xB5F0 && ReadU16(addr + 0x12) == 0x2600 &&
         ReadU16(addr + 0x14) == 0x281F && ReadU16(addr + 0x16) == 0xD806) {
         return true;
@@ -207,8 +205,7 @@ static bool CheckImportKeyFunction(u32 addr)
     return false;
 }
 
-static u32 FindImportKeyFunction()
-{
+static u32 FindImportKeyFunction() {
     // Check known addresses
 
     if (CheckImportKeyFunction(0x13A79C58)) {
@@ -230,16 +227,14 @@ static u32 FindImportKeyFunction()
 }
 
 const u8 KoreanCommonKey[] = {
-    0x63, 0xB8, 0x2B, 0xB4, 0xF4, 0x61, 0x4E, 0x2E,
-    0x13, 0xF2, 0xFE, 0xFB, 0xBA, 0x4C, 0x9B, 0x7E,
+    0x63, 0xB8, 0x2B, 0xB4, 0xF4, 0x61, 0x4E, 0x2E, 0x13, 0xF2, 0xFE, 0xFB, 0xBA, 0x4C, 0x9B, 0x7E,
 };
 
 /**
  * Import the korean common key. TODO: This will not be needed if DI is ever
  * fully emulated.
  */
-void Kernel::ImportKoreanCommonKey()
-{
+void Kernel::ImportKoreanCommonKey() {
     u32 func = FindImportKeyFunction();
 
     if (func == 0) {
@@ -255,16 +250,16 @@ void Kernel::ImportKoreanCommonKey()
     );
 }
 
-constexpr u32 MakePPCBranch(u32 src, u32 dest)
-{
+constexpr u32 MakePPCBranch(
+    u32 src, u32 dest
+) {
     return ((dest - src) & 0x03FFFFFC) | 0x48000000;
 }
 
 /**
  * Check if the current device is Wii U hardware.
  */
-bool Kernel::IsWiiU()
-{
+bool Kernel::IsWiiU() {
     // Read LT_CHIPREVID; this will read zero on a normal Wii.
     // Note: this _does_ work without system mode, since the hardware registers
     // are mapped as read-only.
@@ -275,8 +270,9 @@ bool Kernel::IsWiiU()
  * Reboot the Espresso (Wii U PPC) into Wii U mode. This will allow enabling
  * the extra PPC cores.
  */
-bool Kernel::ResetEspresso(u32 entry)
-{
+bool Kernel::ResetEspresso(
+    u32 entry
+) {
     // Credit: marcan
     // https://fail0verflow.com/blog/2013/espresso/
 
@@ -288,9 +284,7 @@ bool Kernel::ResetEspresso(u32 entry)
     }
 
     if (!InMEM1(entry)) {
-        PRINT(
-            IOS, ERROR, "Invalid entry point: 0x%08X! Must be in MEM1!", entry
-        );
+        PRINT(IOS, ERROR, "Invalid entry point: 0x%08X! Must be in MEM1!", entry);
         return false;
     }
 
@@ -317,10 +311,7 @@ bool Kernel::ResetEspresso(u32 entry)
             WriteU32(0x01330100, MakePPCBranch(0x01330100, entry));
             IOS_FlushDCache((void*) 0x01330100, sizeof(u32));
 
-            PRINT(
-                IOS, WARN, "Patched %08X = %08X", 0x01330100,
-                MakePPCBranch(0x01330100, entry)
-            );
+            PRINT(IOS, WARN, "Patched %08X = %08X", 0x01330100, MakePPCBranch(0x01330100, entry));
             break;
         }
     }

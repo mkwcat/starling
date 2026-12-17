@@ -1,5 +1,5 @@
 // Console.cpp - Visual debug console shared between PPC and IOS
-//   Written by Palapeli
+//   Written by mkwcat
 //   Written by stebler
 //
 // Based on MKW-SP:

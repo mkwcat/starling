@@ -1,0 +1,80 @@
+#pragma once
+
+#include <cstddef>
+
+namespace std {
+
+template <class... Types>
+class tuple {};
+
+template <class Top, class... Types>
+class tuple<Top, Types...> {
+    template <class U, class... Types_>
+    friend constexpr U& get(tuple<Types_...>& t);
+    template <class U, class... Types_>
+    friend constexpr const U& get(const tuple<Types_...>& t);
+    template <std::size_t I, class... Types_>
+    friend constexpr auto& get(tuple<Types_...>& t);
+    template <std::size_t I, class... Types_>
+    friend constexpr const auto& get(const tuple<Types_...>& t);
+    template <class T1, class T2>
+    friend struct pair;
+
+    Top                                   m_object;
+    [[no_unique_address]] tuple<Types...> m_other;
+
+public:
+    constexpr tuple() = default;
+
+    constexpr tuple(
+        const Top& top, const Types&... args
+    )
+        : m_object(top)
+        , m_other(args...) {}
+};
+
+template <class U, class... Types>
+constexpr U& get(
+    tuple<Types...>& t
+) {
+    if constexpr (__is_same_as(U, __type_pack_element<0, Types...>)) {
+        return t.m_object;
+    } else {
+        return get<U>(t.m_other);
+    }
+}
+
+template <class U, class... Types>
+constexpr const U& get(
+    const tuple<Types...>& t
+) {
+    if constexpr (__is_same_as(U, __type_pack_element<0, Types...>)) {
+        return t.m_object;
+    } else {
+        return get<U>(t.m_other);
+    }
+}
+
+template <std::size_t I, class... Types>
+constexpr auto& get(
+    tuple<Types...>& t
+) {
+    if constexpr (I == 0) {
+        return t.m_object;
+    } else {
+        return get<I - 1>(t.m_other);
+    }
+}
+
+template <std::size_t I, class... Types>
+constexpr const auto& get(
+    const tuple<Types...>& t
+) {
+    if constexpr (I == 0) {
+        return t.m_object;
+    } else {
+        return get<I - 1>(t.m_other);
+    }
+}
+
+} // namespace std

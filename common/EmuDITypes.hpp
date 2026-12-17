@@ -1,5 +1,5 @@
 // EmuDITypes.hpp - Shared types for the emulated DI RM
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0-only
 

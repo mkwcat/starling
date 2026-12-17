@@ -1,5 +1,5 @@
 // System.hpp - Saoirse IOS system
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0
 
@@ -9,25 +9,21 @@
 #include <Util.h>
 #include <cstring>
 
-namespace Device
-{
+namespace Device {
 class Starling;
 }
 
-class System
-{
+class System {
 public:
     /**
      * Get the system heap.
      */
-    static s32 GetHeap()
-    {
-        return s_heapId;
-    }
+    static s32 GetHeap() { return s_heapId; }
 
     /**
      * Abort the IOS module.
      */
+    [[noreturn]]
     static void Abort();
 
     /**
@@ -54,18 +50,16 @@ public:
      * Memcpy with only word writes to work around a Wii hardware bug. This
      * function was ported over to the regular memcpy and is now redundant.
      */
-    static void* UnalignedMemcpy(void* dest, const void* src, size_t len)
-    {
+    static void* UnalignedMemcpy(
+        void* dest, const void* src, std::size_t len
+    ) {
         return std::memcpy(dest, src, len);
     }
 
     /**
      * Get the DeviceStarling instance.
      */
-    static Device::Starling* GetDeviceStarling()
-    {
-        return s_deviceStarling;
-    }
+    static Device::Starling* GetDeviceStarling() { return s_deviceStarling; }
 
 private:
     /**
@@ -80,7 +74,7 @@ public:
     static void Entry();
 
 private:
-    static s32 s_heapId;
+    static s32               s_heapId;
 
     static Device::Starling* s_deviceStarling;
 };

@@ -1,9 +1,9 @@
 // Main.cpp - Starling Entry Point
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0-only
 
-#include "7zLzmaDec.h"
+#include "7zLzmaDec.hpp"
 #include <AddressMap.h>
 #include <Archive.hpp>
 #include <Arguments.hpp>
@@ -17,13 +17,12 @@
 #include <PatchManager.hpp>
 #include <StarlingIOS.hpp>
 #include <array>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <iterator>
-#include <stdio.h>
-#include <stdlib.h>
 
-void abort()
-{
+void abort() {
     Console::Print("E[Loader Abort] Abort was called!\n");
 
     // TODO: Check if we're running in the channel and exit
@@ -31,8 +30,9 @@ void abort()
     }
 }
 
-static inline void ClearWords(u32* data, u32 count)
-{
+static inline void ClearWords(
+    u32* data, u32 count
+) {
     count /= 8;
     while (count--) {
         __dcbz(data);
@@ -41,8 +41,9 @@ static inline void ClearWords(u32* data, u32 count)
     }
 }
 
-static inline void CopyWords(u32* dest, u32* src, u32 count)
-{
+static inline void CopyWords(
+    u32* dest, u32* src, u32 count
+) {
     count /= 8;
     while (count--) {
         __dcbz(dest);
@@ -62,52 +63,53 @@ static inline void CopyWords(u32* dest, u32* src, u32 count)
 
 #if !__has_builtin(__builtin_ppc_mftb)
 [[gnu::always_inline]]
-inline unsigned long __builtin_ppc_mftb()
-{
+inline unsigned long __builtin_ppc_mftb() {
     unsigned long v;
     asm("    mftbl %0\n" : "=r"(v));
     return v;
 }
 #endif
 
-void WaitMilliseconds(u32 milliseconds)
-{
+void WaitMilliseconds(
+    u32 milliseconds
+) {
     u32 duration = milliseconds * 60750;
-    u32 start = __builtin_ppc_mftb();
+    u32 start    = __builtin_ppc_mftb();
     while (__builtin_ppc_mftb() - start < duration) {
     }
 }
 
 ES::TMDFixed<32> s_shopTmd alignas(32);
-u64 s_shopId = 0x0001000848414c45;
+u64              s_shopId = 0x0001000848414c45;
 
-const char s_contentPath[] = "/title/00000000/00000000/content/00000000.app";
+const char       s_contentPath[] = "/title/00000000/00000000/content/00000000.app";
 
 struct ContentPath {
     char str[sizeof(s_contentPath)];
 };
 
 template <class T>
-void ToHexString(T v, char* out)
-{
+void ToHexString(
+    T v, char* out
+) {
     for (u32 i = 1; i < sizeof(T) * 2 + 1; i++) {
         u8 j = 0xF & (v >> (sizeof(T) * 8 - i * 4));
-        if (j < 0xA)
+        if (j < 0xA) {
             out[i - 1] = j + '0';
-        else
+        } else {
             out[i - 1] = j - 0xA + 'a';
+        }
     }
 }
 
-void GetContentPath(u64 titleID, u32 cid, ContentPath* out)
-{
+void GetContentPath(
+    u64 titleID, u32 cid, ContentPath* out
+) {
     memcpy(out->str, s_contentPath, sizeof(s_contentPath));
 
     ToHexString<u32>(titleID >> 32, out->str + sizeof("/title/") - 1);
     ToHexString<u32>(titleID, out->str + sizeof("/title/00000000/") - 1);
-    ToHexString<u32>(
-        cid, out->str + sizeof("/title/00000000/00000000/content/") - 1
-    );
+    ToHexString<u32>(cid, out->str + sizeof("/title/00000000/00000000/content/") - 1);
 }
 
 static const char* s_tmdPaths[] = {
@@ -118,8 +120,7 @@ static const char* s_tmdPaths[] = {
     "/title/00010008/48414c43/content/title.tmd", // HALC
 };
 
-bool ReadWiiShopTMD()
-{
+bool ReadWiiShopTMD() {
     IOS::File file_tmd;
 
     for (u32 i = 0; i < std::size(s_tmdPaths); i++) {
@@ -156,8 +157,8 @@ bool ReadWiiShopTMD()
     return true;
 }
 
-DOL s_shopDol alignas(32);
-s32 s_rgnselVer = -1;
+DOL                       s_shopDol alignas(32);
+s32                       s_rgnselVer = -1;
 
 static std::array<u8, 20> s_rgnselVersions[] = {
     // 0: Pv2 Ev2 Jv2
@@ -175,8 +176,7 @@ static std::array<u8, 20> s_rgnselVersions[] = {
      0x9F, 0x95, 0x40, 0x1C, 0x38, 0xCC, 0x6D, 0xB8, 0xE2, 0x26},
 };
 
-bool LoadWiiShopDOL()
-{
+bool LoadWiiShopDOL() {
     // Read index 1 as that should be the DOL as loaded by the NAND loader.
     if (s_shopTmd.numContents < 2) {
         Console::Print("\nERROR : rgnsel does not have a DOL.\n");
@@ -188,8 +188,7 @@ bool LoadWiiShopDOL()
 
     for (u32 i = 0; i < std::size(s_rgnselVersions); i++) {
         if (!std::memcmp(
-                s_rgnselVersions[i].data(), s_shopTmd.contents[1].hash,
-                s_rgnselVersions[i].size()
+                s_rgnselVersions[i].data(), s_shopTmd.contents[1].hash, s_rgnselVersions[i].size()
             )) {
             s_rgnselVer = i;
             break;
@@ -229,53 +228,47 @@ bool LoadWiiShopDOL()
         return false;
     }
 
-    ClearWords(
-        reinterpret_cast<u32*>(s_shopDol.bssAddr),
-        s_shopDol.bssSize / sizeof(u32)
-    );
+    ClearWords(reinterpret_cast<u32*>(s_shopDol.bssAddr), s_shopDol.bssSize / sizeof(u32));
 
     for (u32 i = 0; i < 7 + 11; i++) {
-        if (s_shopDol.sectionSize[i] == 0)
+        if (s_shopDol.sectionSize[i] == 0) {
             continue;
+        }
 
-        if (file_dol.Seek(s_shopDol.section[i], SEEK_SET) !=
-            s32(s_shopDol.section[i])) {
+        if (file_dol.Seek(s_shopDol.section[i], SEEK_SET) != s32(s_shopDol.section[i])) {
             Console::Print("\nERROR : Failed to seek rgnsel DOL.\n");
             return false;
         }
 
         if (file_dol.Read(
-                reinterpret_cast<void*>(s_shopDol.sectionAddr[i]),
-                s_shopDol.sectionSize[i]
+                reinterpret_cast<void*>(s_shopDol.sectionAddr[i]), s_shopDol.sectionSize[i]
             ) != s32(s_shopDol.sectionSize[i])) {
             Console::Print("\nERROR : Failed to read rgnsel DOL.\n");
             return false;
         }
 
         CPUCache::ICInvalidate(
-            reinterpret_cast<void*>(s_shopDol.sectionAddr[i]),
-            s_shopDol.sectionSize[i]
+            reinterpret_cast<void*>(s_shopDol.sectionAddr[i]), s_shopDol.sectionSize[i]
         );
     }
 
     return true;
 }
 
-extern u8 LoaderArchive[];
-extern u32 LoaderArchiveSize;
+extern u8          LoaderArchive[];
+extern u32         LoaderArchiveSize;
 
-static bool s_bootArcDecomp = false;
-static u8* s_bootArcData = reinterpret_cast<u8*>(BOOT_ARC_ADDRESS);
-static std::size_t s_bootArcSize = BOOT_ARC_MAXLEN;
+static bool        s_bootArcDecomp = false;
+static u8*         s_bootArcData   = reinterpret_cast<u8*>(BOOT_ARC_ADDRESS);
+static std::size_t s_bootArcSize   = BOOT_ARC_MAXLEN;
 
-Archive GetLoaderArchive()
-{
+Archive GetLoaderArchive() {
     if (!s_bootArcDecomp) {
         ELzmaStatus status;
         std::size_t inLen = LoaderArchiveSize - 5;
-        auto ret = LzmaDecode(
-            s_bootArcData, &s_bootArcSize, LoaderArchive + 0xD, &inLen,
-            LoaderArchive, LZMA_PROPS_SIZE, LZMA_FINISH_END, &status, 0
+        auto        ret   = LzmaDecode(
+            s_bootArcData, &s_bootArcSize, LoaderArchive + 0xD, &inLen, LoaderArchive,
+            LZMA_PROPS_SIZE, LZMA_FINISH_END, &status, 0
         );
 
         assert(ret == SZ_OK);
@@ -289,25 +282,24 @@ Archive GetLoaderArchive()
 struct HBCArgv {
     static constexpr u32 MAGIC = 0x5F617267;
 
-    u32 magic; // 0x5F617267
-    char* cmdLine;
-    u32 length;
-    u32 argc;
-    char** argv;
-    char** argvEnd;
+    u32                  magic; // 0x5F617267
+    char*                cmdLine;
+    u32                  length;
+    u32                  argc;
+    char**               argv;
+    char**               argvEnd;
 };
 
-extern HBCArgv HBCArgvData;
+extern HBCArgv        HBCArgvData;
 
 extern TwmImportEntry TwmTable;
 extern TwmImportEntry TwmTableEnd;
 
-ImportInfo s_initInfo = {};
+ImportInfo            s_initInfo = {};
 
-extern u32 aicr;
+extern u32            aicr;
 
-void Launch()
-{
+void Launch() {
     // Reset the DSP; libogc apps like the HBC cannot initialize it properly,
     // but the SDK can.
     aicr = 0;
@@ -317,9 +309,9 @@ void Launch()
 
     PatchManager::StaticInit();
 
-    Archive archive = GetLoaderArchive();
+    Archive     archive = GetLoaderArchive();
 
-    u32 argc = 0;
+    u32         argc      = 0;
     const char* argv[128] = {};
 
     // Process command line arguments
@@ -338,33 +330,28 @@ void Launch()
     }
 
     Console::Print("I[Loader] Starting IOS loader... ");
-    auto entry = archive.get("./ios_loader.bin");
-    Archive::File* file = std::get_if<Archive::File>(&entry);
+    auto           entry = archive.get("./ios_loader.bin");
+    Archive::File* file  = std::get_if<Archive::File>(&entry);
     if (!file) {
         Console::Print("\nERROR : Failed to get the IOS boot payload.\n");
         return;
     }
 
     std::memcpy(
-        reinterpret_cast<void*>(IOS_BOOT_ADDRESS), s_bootArcData + file->offset,
-        file->size
+        reinterpret_cast<void*>(IOS_BOOT_ADDRESS), s_bootArcData + file->offset, file->size
     );
-    StarlingIOS::SafeFlush(
-        reinterpret_cast<void*>(IOS_BOOT_ADDRESS), file->size
-    );
+    StarlingIOS::SafeFlush(reinterpret_cast<void*>(IOS_BOOT_ADDRESS), file->size);
 
     entry = archive.get("./ios_module.elf");
-    file = std::get_if<Archive::File>(&entry);
+    file  = std::get_if<Archive::File>(&entry);
     if (!file) {
         Console::Print("\nERROR : Failed to get the IOS module.\n");
         return;
     }
 
-    WriteU32(IOS_FILE_INFO_ADDRESS, s_bootArcData + file->offset);
+    WriteU32(IOS_FILE_INFO_ADDRESS, reinterpret_cast<u32>(s_bootArcData + file->offset));
     WriteU32(IOS_FILE_INFO_ADDRESS + 4, file->size);
-    StarlingIOS::SafeFlush(
-        reinterpret_cast<void*>(IOS_FILE_INFO_ADDRESS), IOS_FILE_INFO_MAXLEN
-    );
+    StarlingIOS::SafeFlush(reinterpret_cast<void*>(IOS_FILE_INFO_ADDRESS), IOS_FILE_INFO_MAXLEN);
     StarlingIOS::SafeFlush(s_bootArcData + file->offset, file->size);
 
     if (!StarlingIOS::BootstrapEntry()) {
@@ -373,12 +360,11 @@ void Launch()
     }
     Console::Print("OK\n");
 
-    argc = 5;
+    argc    = 5;
     argv[1] = "--patch-id";
     argv[2] = "mkwcat-special-nsmbw-project";
     argv[3] = "--patch-id=";
-    argv[4] =
-        "--riivo-xml=/mnt/sd/riivolution/mkwcat-special-nsmbw-project.xml";
+    argv[4] = "--riivo-xml=/mnt/sd/riivolution/mkwcat-special-nsmbw-project.xml";
     argv[5] = "--riivo-xml";
     argv[6] = "the_other_path";
     argv[7] = "--riivo-xml=";
@@ -415,7 +401,7 @@ void Launch()
     }
     Console::Print("OK\n");
 
-    s32 importCount = std::distance(&TwmTable, &TwmTableEnd);
+    s32             importCount = std::distance(&TwmTable, &TwmTableEnd);
     TwmImportEntry* importTable = &TwmTable;
 
     for (s32 i = 0; i < importCount; i++) {
@@ -432,10 +418,7 @@ void Launch()
 
         case TWM_FUNCTION_REPLACE:
             // Patch the replaced function to a branch
-            WriteU32(
-                address,
-                0x48000000 | ((u32(importTable[i].stub) - address) & 0x03FFFFFC)
-            );
+            WriteU32(address, 0x48000000 | ((u32(importTable[i].stub) - address) & 0x03FFFFFC));
             break;
 
         case TWM_DATA_IMPORT:
@@ -497,8 +480,7 @@ void Launch()
     ((void (*)(void)) s_shopDol.entryPoint)();
 }
 
-extern "C" void load()
-{
+extern "C" void load() {
     extern u32 _bss_start;
     extern u32 _bss_end;
 

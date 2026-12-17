@@ -1,9 +1,10 @@
 // Device_Starling.cpp - Starling IOS resource manager
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0-only
 
 #include "Device_Starling.hpp"
+
 #include <DiskManager.hpp>
 #include <Kernel.hpp>
 #include <Log.hpp>
@@ -13,32 +14,29 @@
 #include <cassert>
 #include <cstring>
 
-namespace Device
-{
+namespace Device {
 
 /**
  * Device::Starling constructor.
  */
-Device::Starling::Starling()
-{
-    s32 ret = IOS_RegisterResourceManager(
-        DeviceStarlingTypes::RM_PATH, m_ipcQueue.GetID()
-    );
+Device::Starling::Starling() {
+    s32 ret = IOS_RegisterResourceManager(DeviceStarlingTypes::RM_PATH, m_ipcQueue.GetID());
     assert(ret >= 0);
 }
 
 /**
  * Notify the loader that a disk was inserted.
  */
-void Starling::InsertDisk(u32 diskId)
-{
+void Starling::InsertDisk(
+    u32 diskId
+) {
     // Notify the loader that the disk was inserted and select it.
     m_commandQueue.Send({
         .command = DeviceStarlingTypes::Command::SELECT_DISK,
-        .data = DeviceStarlingTypes::CommandData::FromDiskID(diskId),
+        .data    = DeviceStarlingTypes::CommandData::FromDiskID(diskId),
     });
 
-    u32 drv = DiskManager::DevIDToDrv(diskId);
+    u32                      drv = DiskManager::DevIDToDrv(diskId);
 
     static const char* const s_scanDirs[] = {
         "0:/riivolution",
@@ -47,11 +45,11 @@ void Starling::InsertDisk(u32 diskId)
 
     for (u32 i = 0; i < std::size(s_scanDirs); i++) {
         char scanDir[64] = {0};
-        strncpy(scanDir, s_scanDirs[i], sizeof(scanDir));
+        std::strncpy(scanDir, s_scanDirs[i], sizeof(scanDir));
         scanDir[0] = '0' + drv;
 
         FAT::DIR dir;
-        auto fret = FAT::f_opendir(&dir, scanDir);
+        auto     fret = FAT::f_opendir(&dir, scanDir);
         if (fret != FAT::FR_OK) {
             PRINT(IOS, INFO, "Couldn't open '%s'", scanDir, fret);
             continue;
@@ -68,7 +66,7 @@ void Starling::InsertDisk(u32 diskId)
             // Send the Riivolution XML to the loader.
             m_commandQueue.Send({
                 .command = DeviceStarlingTypes::Command::INSERT_RIIVOLUTION_XML,
-                .data = info,
+                .data    = info,
             });
         }
     }
@@ -79,14 +77,15 @@ static constexpr s32 NO_REPLY = -99;
 /**
  * Handle IOCTL request from the loader.
  */
-s32 Starling::HandleIoctl(IOS::Request* request)
-{
-    auto command = DeviceStarlingTypes::Ioctl(request->ioctl.cmd);
+s32 Starling::HandleIoctl(
+    IOS::Request* request
+) {
+    auto                         command = DeviceStarlingTypes::Ioctl(request->ioctl.cmd);
 
-    u32 inLen = request->ioctl.in_len;
-    [[maybe_unused]] const void* in = inLen != 0 ? request->ioctl.in : nullptr;
-    u32 outLen = request->ioctl.out_len;
-    [[maybe_unused]] void* out = outLen != 0 ? request->ioctl.out : nullptr;
+    u32                          inLen  = request->ioctl.in_len;
+    [[maybe_unused]] const void* in     = inLen != 0 ? request->ioctl.in : nullptr;
+    u32                          outLen = request->ioctl.out_len;
+    [[maybe_unused]] void*       out    = outLen != 0 ? request->ioctl.out : nullptr;
 
     switch (command) {
     case DeviceStarlingTypes::Ioctl::RECEIVE_COMMAND: {
@@ -115,10 +114,7 @@ s32 Starling::HandleIoctl(IOS::Request* request)
     }
 
     default:
-        PRINT(
-            IOS, ERROR, "Received invalid IOCTL for /dev/starling: %d",
-            request->ioctl.cmd
-        );
+        PRINT(IOS, ERROR, "Received invalid IOCTL for /dev/starling: %d", request->ioctl.cmd);
         return IOS::IOSError::INVALID;
     }
 }
@@ -126,19 +122,17 @@ s32 Starling::HandleIoctl(IOS::Request* request)
 /**
  * Handle IPC request from the loader.
  */
-s32 Starling::HandleRequest(IOS::Request* request)
-{
+s32 Starling::HandleRequest(
+    IOS::Request* request
+) {
     switch (request->cmd) {
     case IOS::Cmd::OPEN: {
-        if (strcmp(request->open.path, DeviceStarlingTypes::RM_PATH) != 0) {
+        if (std::strcmp(request->open.path, DeviceStarlingTypes::RM_PATH) != 0) {
             return IOS::IOSError::NOT_FOUND;
         }
 
         if (m_opened) {
-            PRINT(
-                IOS, ERROR,
-                "Attempt to open more than one instance of /dev/starling"
-            );
+            PRINT(IOS, ERROR, "Attempt to open more than one instance of /dev/starling");
             return IOS::IOSError::INVALID;
         }
 
@@ -150,9 +144,7 @@ s32 Starling::HandleRequest(IOS::Request* request)
         PRINT(IOS, INFO, "Loader closed /dev/starling");
 
         if (m_commandRequested) {
-            m_responseQueue.Receive()->Reply(
-                s32(DeviceStarlingTypes::Command::CLOSE_REPLY)
-            );
+            m_responseQueue.Receive()->Reply(s32(DeviceStarlingTypes::Command::CLOSE_REPLY));
             m_commandRequested = false;
         }
 
@@ -164,10 +156,7 @@ s32 Starling::HandleRequest(IOS::Request* request)
         return HandleIoctl(request);
 
     default:
-        PRINT(
-            IOS, ERROR, "Received invalid IPC command for /dev/starling: %d",
-            request->cmd
-        );
+        PRINT(IOS, ERROR, "Received invalid IPC command for /dev/starling: %d", request->cmd);
         return IOS::IOSError::INVALID;
     }
 }
@@ -175,11 +164,10 @@ s32 Starling::HandleRequest(IOS::Request* request)
 /**
  * Start the resource manager loop.
  */
-void Starling::Run()
-{
+void Starling::Run() {
     while (true) {
         IOS::Request* request = m_ipcQueue.Receive();
-        s32 result = HandleRequest(request);
+        s32           result  = HandleRequest(request);
 
         if (result != NO_REPLY) {
             request->Reply(result);

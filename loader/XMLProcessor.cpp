@@ -2,17 +2,19 @@
 //   Written by mkwcat
 
 #include "XMLProcessor.hpp"
+
 #include "PatchUnit.hpp"
 #include "PatchUnitRiivolution.hpp"
 #include <Log.hpp>
-#include <XML/rapidxml.hpp>
+#include <Vendor/rapidxml.hpp>
 #include <csetjmp>
 #include <new>
 
 static rapidxml::xml_document s_doc;
 
-XMLProcessor* XMLProcessor::Get(PatchUnit* patchUnit)
-{
+XMLProcessor* XMLProcessor::Get(
+    PatchUnit* patchUnit
+) {
     static XMLProcessor s_processor;
 
     if (s_processor.m_patchUnit == patchUnit) {
@@ -25,19 +27,18 @@ XMLProcessor* XMLProcessor::Get(PatchUnit* patchUnit)
 }
 
 XMLProcessor::XMLProcessor()
-  : m_patchUnit(nullptr)
-  , m_doc(s_doc)
-  , m_valid(false)
-{
-}
+    : m_patchUnit(nullptr)
+    , m_doc(s_doc)
+    , m_valid(false) {}
 
 static std::jmp_buf s_errorHandler;
 
-XMLProcessor::XMLProcessor(PatchUnit* patchUnit, const char* xml)
-  : m_patchUnit(patchUnit)
-  , m_doc(s_doc)
-  , m_valid(false)
-{
+XMLProcessor::XMLProcessor(
+    PatchUnit* patchUnit, const char* xml
+)
+    : m_patchUnit(patchUnit)
+    , m_doc(s_doc)
+    , m_valid(false) {
     if (setjmp(s_errorHandler)) {
         return;
     }
@@ -55,8 +56,7 @@ XMLProcessor::XMLProcessor(PatchUnit* patchUnit, const char* xml)
 
 void rapidxml::parse_error_handler(
     const char* what, [[maybe_unused]] void* where
-)
-{
+) {
     PRINT(Patcher, ERROR, "Riivolution XML parse error: %s", what);
     if (where != nullptr) {
         const char* whereStr = static_cast<const char*>(where);
@@ -69,6 +69,4 @@ void rapidxml::parse_error_handler(
     std::longjmp(s_errorHandler, 1);
 }
 
-XMLProcessor::~XMLProcessor()
-{
-}
+XMLProcessor::~XMLProcessor() {}

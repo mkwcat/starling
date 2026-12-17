@@ -93,12 +93,14 @@
  * 	2.5 printf(3S) man page.
  */
 
-#include <limits.h>
-#include <stdarg.h>
-#include <stddef.h>
-#include <stdio.h>
+#include <climits>
+#include <cstdarg>
+#include <cstddef>
+#include <cstdio>
 
-#define VA_START(ap, last) va_start(ap, last)
+using namespace std;
+
+#define VA_START(ap, last)        va_start(ap, last)
 #define VA_SHIFT(ap, value, type) /* No-op for ANSI C. */
 
 #ifndef ULLONG
@@ -121,23 +123,13 @@
 #  define INTMAX_T long long
 #endif
 
-/* Support for uintptr_t. */
 #ifndef UINTPTR_T
-#  if HAVE_UINTPTR_T || defined(uintptr_t)
-#    define UINTPTR_T uintptr_t
-#  else
-#    define UINTPTR_T unsigned long int
-#  endif /* HAVE_UINTPTR_T || defined(uintptr_t) */
-#endif /* !defined(UINTPTR_T) */
+#  define UINTPTR_T size_t
+#endif
 
-/* Support for ptrdiff_t. */
 #ifndef PTRDIFF_T
-#  if HAVE_PTRDIFF_T || defined(ptrdiff_t)
-#    define PTRDIFF_T ptrdiff_t
-#  else
-#    define PTRDIFF_T long int
-#  endif /* HAVE_PTRDIFF_T || defined(ptrdiff_t) */
-#endif /* !defined(PTRDIFF_T) */
+#  define PTRDIFF_T ptrdiff_t
+#endif
 
 /*
  * We need an unsigned integer type corresponding to ptrdiff_t (cf. C99:
@@ -154,7 +146,7 @@
  * necessary.  This should work just fine in practice.
  */
 #ifndef SSIZE_T
-#  define SSIZE_T size_t
+#  define SSIZE_T std::size_t
 #endif /* !defined(SSIZE_T) */
 
 /*
@@ -167,35 +159,35 @@
 #define MAX_CONVERT_LENGTH 43
 
 /* Format read states. */
-#define PRINT_S_DEFAULT 0
-#define PRINT_S_FLAGS 1
-#define PRINT_S_WIDTH 2
-#define PRINT_S_DOT 3
+#define PRINT_S_DEFAULT   0
+#define PRINT_S_FLAGS     1
+#define PRINT_S_WIDTH     2
+#define PRINT_S_DOT       3
 #define PRINT_S_PRECISION 4
-#define PRINT_S_MOD 5
-#define PRINT_S_CONV 6
+#define PRINT_S_MOD       5
+#define PRINT_S_CONV      6
 
 /* Format flags. */
-#define PRINT_F_MINUS (1 << 0)
-#define PRINT_F_PLUS (1 << 1)
-#define PRINT_F_SPACE (1 << 2)
-#define PRINT_F_NUM (1 << 3)
-#define PRINT_F_ZERO (1 << 4)
-#define PRINT_F_QUOTE (1 << 5)
-#define PRINT_F_UP (1 << 6)
+#define PRINT_F_MINUS    (1 << 0)
+#define PRINT_F_PLUS     (1 << 1)
+#define PRINT_F_SPACE    (1 << 2)
+#define PRINT_F_NUM      (1 << 3)
+#define PRINT_F_ZERO     (1 << 4)
+#define PRINT_F_QUOTE    (1 << 5)
+#define PRINT_F_UP       (1 << 6)
 #define PRINT_F_UNSIGNED (1 << 7)
-#define PRINT_F_TYPE_G (1 << 8)
-#define PRINT_F_TYPE_E (1 << 9)
+#define PRINT_F_TYPE_G   (1 << 8)
+#define PRINT_F_TYPE_E   (1 << 9)
 
 /* Conversion flags. */
-#define PRINT_C_CHAR 1
+#define PRINT_C_CHAR  1
 #define PRINT_C_SHORT 2
-#define PRINT_C_LONG 3
+#define PRINT_C_LONG  3
 #define PRINT_C_LLONG 4
 // #define PRINT_C_LDOUBLE         5
-#define PRINT_C_SIZE 6
+#define PRINT_C_SIZE    6
 #define PRINT_C_PTRDIFF 7
-#define PRINT_C_INTMAX 8
+#define PRINT_C_INTMAX  8
 
 #ifndef MAX
 #  define MAX(x, y) ((x >= y) ? x : y)
@@ -207,11 +199,11 @@
 #  define ISDIGIT(ch) ('0' <= (unsigned char) ch && (unsigned char) ch <= '9')
 #endif /* !defined(ISDIGIT) */
 
-#define OUTCHAR(str, len, size, ch)                                            \
-    do {                                                                       \
-        if (len + 1 < size)                                                    \
-            str[len] = ch;                                                     \
-        (len)++;                                                               \
+#define OUTCHAR(str, len, size, ch) \
+    do { \
+        if (len + 1 < size) \
+            str[len] = ch; \
+        (len)++; \
     } while (/* CONSTCOND */ 0)
 
 static void fmtstr(char*, size_t*, size_t, const char*, int, int, int);
@@ -220,28 +212,29 @@ static void printsep(char*, size_t*, size_t);
 static int getnumsep(int);
 static int convert(UINTMAX_T, char*, size_t, int, int);
 
-int vsnprintf(char* str, size_t size, const char* format, va_list args)
-{
-    INTMAX_T value;
+int std::vsnprintf(
+    char* str, size_t size, const char* format, va_list args
+) {
+    INTMAX_T      value;
     unsigned char cvalue;
-    const char* strvalue;
-    INTMAX_T* intmaxptr;
-    PTRDIFF_T* ptrdiffptr;
-    SSIZE_T* sizeptr;
-    LLONG* llongptr;
-    long int* longptr;
-    int* intptr;
-    short int* shortptr;
-    signed char* charptr;
-    size_t len = 0;
-    int overflow = 0;
-    int base = 0;
-    int cflags = 0;
-    int flags = 0;
-    int width = 0;
-    int precision = -1;
-    int state = PRINT_S_DEFAULT;
-    char ch = *format++;
+    const char*   strvalue;
+    INTMAX_T*     intmaxptr;
+    PTRDIFF_T*    ptrdiffptr;
+    SSIZE_T*      sizeptr;
+    LLONG*        llongptr;
+    long int*     longptr;
+    int*          intptr;
+    short int*    shortptr;
+    signed char*  charptr;
+    size_t        len       = 0;
+    int           overflow  = 0;
+    int           base      = 0;
+    int           cflags    = 0;
+    int           flags     = 0;
+    int           width     = 0;
+    int           precision = -1;
+    int           state     = PRINT_S_DEFAULT;
+    char          ch        = *format++;
 
     /*
      * C99 says: "If `n' is zero, nothing is written, and `s' may be a null
@@ -251,16 +244,18 @@ int vsnprintf(char* str, size_t size, const char* format, va_list args)
      * (Though some of these versions will write to a non-NULL buffer even
      * if a size of zero was specified, which violates the standard.)
      */
-    if (str == NULL && size != 0)
+    if (str == NULL && size != 0) {
         size = 0;
+    }
 
-    while (ch != '\0')
+    while (ch != '\0') {
         switch (state) {
         case PRINT_S_DEFAULT:
-            if (ch == '%')
+            if (ch == '%') {
                 state = PRINT_S_FLAGS;
-            else
+            } else {
                 OUTCHAR(str, len, size, ch);
+            }
             ch = *format++;
             break;
         case PRINT_S_FLAGS:
@@ -302,7 +297,7 @@ int vsnprintf(char* str, size_t size, const char* format, va_list args)
                     goto out;
                 }
                 width = 10 * width + ch;
-                ch = *format++;
+                ch    = *format++;
             } else if (ch == '*') {
                 /*
                  * C99 says: "A negative field width argument is
@@ -313,21 +308,24 @@ int vsnprintf(char* str, size_t size, const char* format, va_list args)
                     flags |= PRINT_F_MINUS;
                     width = -width;
                 }
-                ch = *format++;
+                ch    = *format++;
                 state = PRINT_S_DOT;
-            } else
+            } else {
                 state = PRINT_S_DOT;
+            }
             break;
         case PRINT_S_DOT:
             if (ch == '.') {
                 state = PRINT_S_PRECISION;
-                ch = *format++;
-            } else
+                ch    = *format++;
+            } else {
                 state = PRINT_S_MOD;
+            }
             break;
         case PRINT_S_PRECISION:
-            if (precision == -1)
+            if (precision == -1) {
                 precision = 0;
+            }
             if (ISDIGIT(ch)) {
                 ch = CHARTOINT(ch);
                 if (precision > (INT_MAX - ch) / 10) {
@@ -335,49 +333,53 @@ int vsnprintf(char* str, size_t size, const char* format, va_list args)
                     goto out;
                 }
                 precision = 10 * precision + ch;
-                ch = *format++;
+                ch        = *format++;
             } else if (ch == '*') {
                 /*
                  * C99 says: "A negative precision argument is
                  * taken as if the precision were omitted."
                  * (7.19.6.1, 5)
                  */
-                if ((precision = va_arg(args, int)) < 0)
+                if ((precision = va_arg(args, int)) < 0) {
                     precision = -1;
-                ch = *format++;
+                }
+                ch    = *format++;
                 state = PRINT_S_MOD;
-            } else
+            } else {
                 state = PRINT_S_MOD;
+            }
             break;
         case PRINT_S_MOD:
             switch (ch) {
             case 'h':
                 ch = *format++;
                 if (ch == 'h') { /* It's a char. */
-                    ch = *format++;
+                    ch     = *format++;
                     cflags = PRINT_C_CHAR;
-                } else
+                } else {
                     cflags = PRINT_C_SHORT;
+                }
                 break;
             case 'l':
                 ch = *format++;
                 if (ch == 'l') { /* It's a long long. */
-                    ch = *format++;
+                    ch     = *format++;
                     cflags = PRINT_C_LLONG;
-                } else
+                } else {
                     cflags = PRINT_C_LONG;
+                }
                 break;
             case 'j':
                 cflags = PRINT_C_INTMAX;
-                ch = *format++;
+                ch     = *format++;
                 break;
             case 't':
                 cflags = PRINT_C_PTRDIFF;
-                ch = *format++;
+                ch     = *format++;
                 break;
             case 'z':
                 cflags = PRINT_C_SIZE;
-                ch = *format++;
+                ch     = *format++;
                 break;
             }
             state = PRINT_S_CONV;
@@ -422,12 +424,14 @@ int vsnprintf(char* str, size_t size, const char* format, va_list args)
                 base = 16;
                 /* FALLTHROUGH */
             case 'o':
-                if (base == 0)
+                if (base == 0) {
                     base = 8;
+                }
                 /* FALLTHROUGH */
             case 'u':
-                if (base == 0)
+                if (base == 0) {
                     base = 10;
+                }
                 flags |= PRINT_F_UNSIGNED;
                 switch (cflags) {
                 case PRINT_C_CHAR:
@@ -472,13 +476,13 @@ int vsnprintf(char* str, size_t size, const char* format, va_list args)
                  * characters, in an implementation-defined
                  * manner." (C99: 7.19.6.1, 8)
                  */
-                if ((strvalue = va_arg(args, void*)) == NULL)
+                if ((strvalue = (const char*) va_arg(args, void*)) == NULL) {
                     /*
                      * We use the glibc format.  BSD prints
                      * "0x0", SysV "0".
                      */
                     fmtstr(str, &len, size, "(nil)", width, -1, flags);
-                else {
+                } else {
                     /*
                      * We use the BSD/glibc format.  SysV
                      * omits the "0x" prefix (which we emit
@@ -486,28 +490,25 @@ int vsnprintf(char* str, size_t size, const char* format, va_list args)
                      */
                     flags |= PRINT_F_NUM;
                     flags |= PRINT_F_UNSIGNED;
-                    fmtint(
-                        str, &len, size, (UINTPTR_T) strvalue, 16, width,
-                        precision, flags
-                    );
+                    fmtint(str, &len, size, (UINTPTR_T) strvalue, 16, width, precision, flags);
                 }
                 break;
             case 'n':
                 switch (cflags) {
                 case PRINT_C_CHAR:
-                    charptr = va_arg(args, signed char*);
+                    charptr  = va_arg(args, signed char*);
                     *charptr = len;
                     break;
                 case PRINT_C_SHORT:
-                    shortptr = va_arg(args, short int*);
+                    shortptr  = va_arg(args, short int*);
                     *shortptr = len;
                     break;
                 case PRINT_C_LONG:
-                    longptr = va_arg(args, long int*);
+                    longptr  = va_arg(args, long int*);
                     *longptr = len;
                     break;
                 case PRINT_C_LLONG:
-                    llongptr = va_arg(args, LLONG*);
+                    llongptr  = va_arg(args, LLONG*);
                     *llongptr = len;
                     break;
                 case PRINT_C_SIZE:
@@ -518,19 +519,19 @@ int vsnprintf(char* str, size_t size, const char* format, va_list args)
                      * signed integer type corresponding to
                      * size_t argument." (7.19.6.1, 7)
                      */
-                    sizeptr = va_arg(args, SSIZE_T*);
+                    sizeptr  = va_arg(args, SSIZE_T*);
                     *sizeptr = len;
                     break;
                 case PRINT_C_INTMAX:
-                    intmaxptr = va_arg(args, INTMAX_T*);
+                    intmaxptr  = va_arg(args, INTMAX_T*);
                     *intmaxptr = len;
                     break;
                 case PRINT_C_PTRDIFF:
-                    ptrdiffptr = va_arg(args, PTRDIFF_T*);
+                    ptrdiffptr  = va_arg(args, PTRDIFF_T*);
                     *ptrdiffptr = len;
                     break;
                 default:
-                    intptr = va_arg(args, int*);
+                    intptr  = va_arg(args, int*);
                     *intptr = len;
                     break;
                 }
@@ -541,17 +542,19 @@ int vsnprintf(char* str, size_t size, const char* format, va_list args)
             default: /* Skip other characters. */
                 break;
             }
-            ch = *format++;
+            ch    = *format++;
             state = PRINT_S_DEFAULT;
             base = cflags = flags = width = 0;
-            precision = -1;
+            precision                     = -1;
             break;
         }
+    }
 out:
-    if (len < size)
+    if (len < size) {
         str[len] = '\0';
-    else if (size > 0)
+    } else if (size > 0) {
         str[size - 1] = '\0';
+    }
 
     if (overflow || len >= INT_MAX) {
         return -1;
@@ -560,25 +563,26 @@ out:
 }
 
 static void fmtstr(
-    char* str, size_t* len, size_t size, const char* value, int width,
-    int precision, int flags
-)
-{
+    char* str, size_t* len, size_t size, const char* value, int width, int precision, int flags
+) {
     int padlen, strln; /* Amount to pad. */
     int noprecision = (precision == -1);
 
-    if (value == NULL) /* We're forgiving. */
+    if (value == NULL) { /* We're forgiving. */
         value = "(null)";
+    }
 
     /* If a precision was specified, don't read the string past it. */
-    for (strln = 0; value[strln] != '\0' && (noprecision || strln < precision);
-         strln++)
+    for (strln = 0; value[strln] != '\0' && (noprecision || strln < precision); strln++) {
         continue;
+    }
 
-    if ((padlen = width - strln) < 0)
+    if ((padlen = width - strln) < 0) {
         padlen = 0;
-    if (flags & PRINT_F_MINUS) /* Left justify. */
+    }
+    if (flags & PRINT_F_MINUS) { /* Left justify. */
         padlen = -padlen;
+    }
 
     while (padlen > 0) { /* Leading spaces. */
         OUTCHAR(str, *len, size, ' ');
@@ -595,30 +599,30 @@ static void fmtstr(
 }
 
 static void fmtint(
-    char* str, size_t* len, size_t size, INTMAX_T value, int base, int width,
-    int precision, int flags
-)
-{
+    char* str, size_t* len, size_t size, INTMAX_T value, int base, int width, int precision,
+    int flags
+) {
     UINTMAX_T uvalue;
-    char iconvert[MAX_CONVERT_LENGTH];
-    char sign = 0;
-    char hexprefix = 0;
-    int spadlen = 0; /* Amount to space pad. */
-    int zpadlen = 0; /* Amount to zero pad. */
-    int pos;
-    int separators = (flags & PRINT_F_QUOTE);
-    int noprecision = (precision == -1);
+    char      iconvert[MAX_CONVERT_LENGTH];
+    char      sign      = 0;
+    char      hexprefix = 0;
+    int       spadlen   = 0; /* Amount to space pad. */
+    int       zpadlen   = 0; /* Amount to zero pad. */
+    int       pos;
+    int       separators  = (flags & PRINT_F_QUOTE);
+    int       noprecision = (precision == -1);
 
-    if (flags & PRINT_F_UNSIGNED)
+    if (flags & PRINT_F_UNSIGNED) {
         uvalue = value;
-    else {
+    } else {
         uvalue = (value >= 0) ? value : -value;
-        if (value < 0)
+        if (value < 0) {
             sign = '-';
-        else if (flags & PRINT_F_PLUS) /* Do a sign. */
+        } else if (flags & PRINT_F_PLUS) { /* Do a sign. */
             sign = '+';
-        else if (flags & PRINT_F_SPACE)
+        } else if (flags & PRINT_F_SPACE) {
             sign = ' ';
+        }
     }
 
     pos = convert(uvalue, iconvert, sizeof(iconvert), base, flags & PRINT_F_UP);
@@ -634,8 +638,9 @@ static void fmtint(
          */
         switch (base) {
         case 8:
-            if (precision <= pos)
+            if (precision <= pos) {
                 precision = pos + 1;
+            }
             break;
         case 16:
             hexprefix = (flags & PRINT_F_UP) ? 'X' : 'x';
@@ -643,29 +648,32 @@ static void fmtint(
         }
     }
 
-    if (separators) /* Get the number of group separators we'll print. */
+    if (separators) { /* Get the number of group separators we'll print. */
         separators = getnumsep(pos);
+    }
 
     zpadlen = precision - pos - separators;
-    spadlen = width /* Minimum field width. */
-              - separators /* Number of separators. */
-              - MAX(precision, pos) /* Number of integer digits. */
-              - ((sign != 0) ? 1 : 0) /* Will we print a sign? */
+    spadlen = width                         /* Minimum field width. */
+              - separators                  /* Number of separators. */
+              - MAX(precision, pos)         /* Number of integer digits. */
+              - ((sign != 0) ? 1 : 0)       /* Will we print a sign? */
               - ((hexprefix != 0) ? 2 : 0); /* Will we print a prefix? */
 
-    if (zpadlen < 0)
+    if (zpadlen < 0) {
         zpadlen = 0;
-    if (spadlen < 0)
+    }
+    if (spadlen < 0) {
         spadlen = 0;
+    }
 
     /*
      * C99 says: "If the `0' and `-' flags both appear, the `0' flag is
      * ignored.  For `d', `i', `o', `u', `x', and `X' conversions, if a
      * precision is specified, the `0' flag is ignored." (7.19.6.1, 6)
      */
-    if (flags & PRINT_F_MINUS) /* Left justify. */
+    if (flags & PRINT_F_MINUS) { /* Left justify. */
         spadlen = -spadlen;
-    else if (flags & PRINT_F_ZERO && noprecision) {
+    } else if (flags & PRINT_F_ZERO && noprecision) {
         zpadlen += spadlen;
         spadlen = 0;
     }
@@ -673,8 +681,9 @@ static void fmtint(
         OUTCHAR(str, *len, size, ' ');
         spadlen--;
     }
-    if (sign != 0) /* Sign. */
+    if (sign != 0) { /* Sign. */
         OUTCHAR(str, *len, size, sign);
+    }
     if (hexprefix != 0) { /* A "0x" or "0X" prefix. */
         OUTCHAR(str, *len, size, '0');
         OUTCHAR(str, *len, size, hexprefix);
@@ -686,8 +695,9 @@ static void fmtint(
     while (pos > 0) { /* The actual digits. */
         pos--;
         OUTCHAR(str, *len, size, iconvert[pos]);
-        if (separators > 0 && pos > 0 && pos % 3 == 0)
+        if (separators > 0 && pos > 0 && pos % 3 == 0) {
             printsep(str, len, size);
+        }
     }
     while (spadlen < 0) { /* Trailing spaces. */
         OUTCHAR(str, *len, size, ' ');
@@ -695,21 +705,24 @@ static void fmtint(
     }
 }
 
-static void printsep(char* str, size_t* len, size_t size)
-{
+static void printsep(
+    char* str, size_t* len, size_t size
+) {
     OUTCHAR(str, *len, size, ',');
 }
 
-static int getnumsep(int digits)
-{
+static int getnumsep(
+    int digits
+) {
     int separators = (digits - ((digits % 3 == 0) ? 1 : 0)) / 3;
     return separators;
 }
 
-static int convert(UINTMAX_T value, char* buf, size_t size, int base, int caps)
-{
+static int convert(
+    UINTMAX_T value, char* buf, size_t size, int base, int caps
+) {
     const char* digits = caps ? "0123456789ABCDEF" : "0123456789abcdef";
-    size_t pos = 0;
+    size_t      pos    = 0;
 
     /* We return an unterminated buffer with the digits in reverse order. */
     do {
@@ -720,7 +733,8 @@ static int convert(UINTMAX_T value, char* buf, size_t size, int base, int caps)
     return (int) pos;
 }
 
-int vsprintf(char* buf, const char* fmt, va_list args)
-{
+int vsprintf(
+    char* buf, const char* fmt, va_list args
+) {
     return vsnprintf(buf, INT_MAX, fmt, args);
 }

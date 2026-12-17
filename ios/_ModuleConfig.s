@@ -1,5 +1,5 @@
 // _ModuleConfig.s - IOS module configuration
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0-only
 
@@ -28,7 +28,7 @@ ios_note:
 
 #define IOS_NOTE_END() \
 	.size elf_note, . - elf_note; \
-ios_note_end: 
+ios_note_end:
 
 #define IOS_STACK(name, sSize) \
 	.bss; \

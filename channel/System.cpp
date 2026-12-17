@@ -1,9 +1,10 @@
 // System.cpp
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0
 
 #include "System.hpp"
+
 #include "EventManager.hpp"
 #include "GameList.hpp"
 #include "Heap.hpp"
@@ -14,16 +15,15 @@
 #include <LoMem.hpp>
 #include <Log.hpp>
 
-namespace Channel
-{
+namespace Channel {
 
-static EventManager* s_iEventManager;
-static GameList* s_iGameList;
-static ResourceManager* s_iResourceManager;
-static SceneManager* s_iSceneManager;
+static EventManager*       s_iEventManager;
+static GameList*           s_iGameList;
+static ResourceManager*    s_iResourceManager;
+static SceneManager*       s_iSceneManager;
 
-static void* s_XFBs[2];
-static void* s_currXFB;
+static void*               s_XFBs[2];
+static void*               s_currXFB;
 
 static nw4r::lyt::DrawInfo s_drawInfo;
 
@@ -67,13 +67,12 @@ nw4r::math::VEC2 System::s_pointerPos[4];
 /**
  * Wii Remote pointer valid.
  */
-bool System::s_pointerValid[4];
+bool        System::s_pointerValid[4];
 
 static bool s_debugVI = false;
 
-void System::Init()
-{
-    s_iEventManager = new EventManager();
+void System::Init() {
+    s_iEventManager    = new EventManager();
     s_iResourceManager = new ResourceManager();
 
     WPADRegisterAllocator(&System::WPADAlloc, &System::WPADFree);
@@ -90,15 +89,15 @@ void System::Init()
 
     static MEMAllocatorFunc allocFunc = {
         .alloc = &System::NW4RAlloc,
-        .free = &System::NW4RFree,
+        .free  = &System::NW4RFree,
     };
 
     static MEMAllocator alloc = {};
-    alloc.functions = &allocFunc;
+    alloc.functions           = &allocFunc;
 
     nw4r::lyt::Layout::SetAllocator(&alloc);
 
-    s_iGameList = new GameList();
+    s_iGameList     = new GameList();
     s_iSceneManager = new SceneManager();
 
     s_iEventManager->Start();
@@ -108,13 +107,14 @@ void System::Init()
 
 struct GlobalPosition {
     nw4r::math::VEC3 position;
-    nw4r::lyt::Size size;
+    nw4r::lyt::Size  size;
 };
 
-static GlobalPosition GetGlobalPanePos(nw4r::lyt::Pane* pane)
-{
-    auto mtx = pane->GetGlobalMtx();
-    auto size = pane->GetSize();
+static GlobalPosition GetGlobalPanePos(
+    nw4r::lyt::Pane* pane
+) {
+    auto             mtx  = pane->GetGlobalMtx();
+    auto             size = pane->GetSize();
 
     nw4r::math::VEC3 vec0, vec1, vec2;
 
@@ -198,15 +198,14 @@ static GlobalPosition GetGlobalPanePos(nw4r::lyt::Pane* pane)
 
     return {
         .position = position,
-        .size = {
-            .width = sizeVec1.x,
-            .height = sizeVec1.y,
+        .size     = {
+                .width  = sizeVec1.x,
+                .height = sizeVec1.y,
         },
     };
 }
 
-void System::Run()
-{
+void System::Run() {
     bool firstFrame = true;
 
     while (true) {
@@ -218,7 +217,7 @@ void System::Run()
         GXInvalidateTexAll();
 
         float mtx[4][4];
-        auto rect = GetProjectionRect();
+        auto  rect = GetProjectionRect();
         MTXOrtho(mtx, rect.top, rect.bottom, rect.left, rect.right, 0, 500);
 
         float mtx2[3][4];
@@ -239,13 +238,11 @@ void System::Run()
 
         s_pointer.Draw(&s_drawInfo);
 
-        if (s_kpadStatusCount[0] >= 1 &&
-            (s_kpadStatus[0][0].trigger & WPAD_BUTTON_1)) {
+        if (s_kpadStatusCount[0] >= 1 && (s_kpadStatus[0][0].trigger & WPAD_BUTTON_1)) {
             ConfigureVideo(true);
         }
 
-        if (s_kpadStatusCount[0] >= 1 &&
-            (s_kpadStatus[0][0].release & WPAD_BUTTON_1)) {
+        if (s_kpadStatusCount[0] >= 1 && (s_kpadStatus[0][0].release & WPAD_BUTTON_1)) {
             ConfigureVideo(false);
         }
 
@@ -275,8 +272,7 @@ void System::Run()
         // Swap framebuffer
         s_currXFB = s_currXFB == s_XFBs[0] ? s_XFBs[1] : s_XFBs[0];
 
-        if (s_kpadStatusCount[0] >= 1 &&
-            (s_kpadStatus[0][0].trigger & WPAD_BUTTON_HOME)) {
+        if (s_kpadStatusCount[0] >= 1 && (s_kpadStatus[0][0].trigger & WPAD_BUTTON_HOME)) {
             break;
         }
     }
@@ -285,8 +281,7 @@ void System::Run()
 /**
  * Destroy everything to exit the program.
  */
-void System::Shutdown()
-{
+void System::Shutdown() {
     delete s_iEventManager;
     s_iEventManager = nullptr;
 }
@@ -294,20 +289,17 @@ void System::Shutdown()
 /**
  * Read Wii Remote status for channel.
  */
-void System::ReadWiiRemoteStatus(int channel)
-{
-    s_kpadStatusCount[channel] = KPADRead(
-        channel, s_kpadStatus[channel], std::size(s_kpadStatus[channel])
-    );
-    if (s_kpadStatusCount[channel] >= 1 &&
-        s_kpadStatus[channel][0].posValid >= 1) {
+void System::ReadWiiRemoteStatus(
+    int channel
+) {
+    s_kpadStatusCount[channel] =
+        KPADRead(channel, s_kpadStatus[channel], std::size(s_kpadStatus[channel]));
+    if (s_kpadStatusCount[channel] >= 1 && s_kpadStatus[channel][0].posValid >= 1) {
         s_pointerMissFrame[channel] = 3;
 
         KPADVec2D projPos;
-        auto rect = GetProjectionRect();
-        KPADGetProjectionPos(
-            &projPos, &s_kpadStatus[channel][0].pos, rect.f, 1.10132
-        );
+        auto      rect = GetProjectionRect();
+        KPADGetProjectionPos(&projPos, &s_kpadStatus[channel][0].pos, rect.f, 1.10132);
 
         if (s_aspectRatio == AR_16_9) {
             projPos.x *= 1.15;
@@ -334,13 +326,12 @@ void System::ReadWiiRemoteStatus(int channel)
         s_pointer.Calc(
             channel, &s_drawInfo, -projPos.x, projPos.y,
             nw4r::math::Atan2FIdx(
-                -s_kpadStatus[channel][0].angle.y,
-                s_kpadStatus[channel][0].angle.x
+                -s_kpadStatus[channel][0].angle.y, s_kpadStatus[channel][0].angle.x
             ) * 1.40625
         );
 
         s_pointerValid[channel] = true;
-        s_pointerPos[channel] = nw4r::math::VEC2(-projPos.x, projPos.y);
+        s_pointerPos[channel]   = nw4r::math::VEC2(-projPos.x, projPos.y);
 
         return;
     }
@@ -357,48 +348,42 @@ void System::ReadWiiRemoteStatus(int channel)
 /**
  * Get a pointer to the EventManager instance.
  */
-EventManager* System::GetEventManager()
-{
+EventManager* System::GetEventManager() {
     return s_iEventManager;
 }
 
 /**
  * Get a pointer to the ResourceManager instance.
  */
-ResourceManager* System::GetResourceManager()
-{
+ResourceManager* System::GetResourceManager() {
     return s_iResourceManager;
 }
 
 /**
  * Get a pointer to the GameList instance.
  */
-GameList* System::GetGameList()
-{
+GameList* System::GetGameList() {
     return s_iGameList;
 }
 
 /**
  * Get a pointer to the SceneManager instance.
  */
-SceneManager* System::GetSceneManager()
-{
+SceneManager* System::GetSceneManager() {
     return s_iSceneManager;
 }
 
 /**
  * Get the NW4R Layout DrawInfo struct.
  */
-nw4r::lyt::DrawInfo* System::GetDrawInfo()
-{
+nw4r::lyt::DrawInfo* System::GetDrawInfo() {
     return &s_drawInfo;
 }
 
 /**
  * Get the projection rectangle, adjusted for aspect ratio.
  */
-nw4r::ut::Rect System::GetProjectionRect()
-{
+nw4r::ut::Rect System::GetProjectionRect() {
     if (s_aspectRatio == AR_16_9) {
         return nw4r::ut::Rect(-416, 228, 416, -228);
     } else {
@@ -409,8 +394,9 @@ nw4r::ut::Rect System::GetProjectionRect()
 /**
  * Get the current pointer position.
  */
-std::optional<nw4r::math::VEC2> System::GetPointerPosition(int channel)
-{
+std::optional<nw4r::math::VEC2> System::GetPointerPosition(
+    int channel
+) {
     if (s_pointerValid[channel]) {
         return s_pointerPos[channel];
     }
@@ -421,17 +407,15 @@ std::optional<nw4r::math::VEC2> System::GetPointerPosition(int channel)
 /**
  * Get the current render mode.
  */
-const GXRenderModeObj& System::GetCurrentRenderMode()
-{
+const GXRenderModeObj& System::GetCurrentRenderMode() {
     return s_rmode;
 }
 
 /**
  * Check if we're running on Dolphin Emulator.
  */
-bool System::IsDolphin()
-{
-    static bool s_ranCheck = false;
+bool System::IsDolphin() {
+    static bool s_ranCheck  = false;
     static bool s_isDolphin = false;
 
     if (s_ranCheck) {
@@ -466,16 +450,16 @@ bool System::IsDolphin()
 /**
  * Returns true if the aspect ratio is 16:9.
  */
-bool System::IsWidescreen()
-{
+bool System::IsWidescreen() {
     return s_aspectRatio == AR_16_9;
 }
 
 /**
  * Heap allocate for NW4R.
  */
-void* System::NW4RAlloc(MEMAllocator* allocator, u32 size)
-{
+void* System::NW4RAlloc(
+    MEMAllocator* allocator, u32 size
+) {
     (void) allocator;
 
     u8* data = new u8[size];
@@ -485,8 +469,9 @@ void* System::NW4RAlloc(MEMAllocator* allocator, u32 size)
 /**
  * Heap free for NW4R.
  */
-void System::NW4RFree(MEMAllocator* allocator, void* block)
-{
+void System::NW4RFree(
+    MEMAllocator* allocator, void* block
+) {
     (void) allocator;
 
     u8* data = reinterpret_cast<u8*>(block);
@@ -496,16 +481,18 @@ void System::NW4RFree(MEMAllocator* allocator, void* block)
 /**
  * Heap allocate for WPAD.
  */
-void* System::WPADAlloc(u32 size)
-{
+void* System::WPADAlloc(
+    u32 size
+) {
     return Heap::AllocMEM2(size);
 }
 
 /**
  * Heap free for WPAD.
  */
-s32 System::WPADFree(void* block)
-{
+s32 System::WPADFree(
+    void* block
+) {
     Heap::FreeMEM2(block);
     return 1;
 }
@@ -513,8 +500,7 @@ s32 System::WPADFree(void* block)
 /**
  * Init VI and GX.
  */
-void System::InitVideo()
-{
+void System::InitVideo() {
     VIInit();
     VISetBlack(true);
 
@@ -527,9 +513,7 @@ void System::InitVideo()
 
     // Allocate XFB
     for (u32 i = 0; i < 2; i++) {
-        s_XFBs[i] = Heap::AllocMEM2(
-            AlignUp(s_rmode.fbWidth, 0x10) * s_rmode.xfbHeight * 2, 32
-        );
+        s_XFBs[i] = Heap::AllocMEM2(AlignUp(s_rmode.fbWidth, 0x10) * s_rmode.xfbHeight * 2, 32);
         assert(s_XFBs[i] != nullptr);
     }
     s_currXFB = s_XFBs[0];
@@ -544,7 +528,7 @@ void System::InitVideo()
     GXSetScissor(0, 0, s_rmode.fbWidth, s_rmode.efbHeight);
 
     float factor = GXGetYScaleFactor(s_rmode.efbHeight, s_rmode.xfbHeight);
-    u16 lines = GXSetDispCopyYScale(factor);
+    u16   lines  = GXSetDispCopyYScale(factor);
 
     GXSetDispCopySrc(0, 0, s_rmode.fbWidth, s_rmode.xfbHeight);
     GXSetDispCopyDst(s_rmode.fbWidth, lines);
@@ -563,8 +547,9 @@ void System::InitVideo()
  * Configure the video for either System or the debug console. s_rmode must
  * be set before calling.
  */
-void System::ConfigureVideo(bool console)
-{
+void System::ConfigureVideo(
+    bool console
+) {
     if (console) {
         Console::ConfigureVideo();
         s_debugVI = true;
@@ -578,17 +563,19 @@ void System::ConfigureVideo(bool console)
 /**
  * Get the render mode to use for System.
  */
-GXRenderModeObj System::GetRenderMode()
-{
+GXRenderModeObj System::GetRenderMode() {
     GXRenderModeObj rmode = {};
 
-    bool dtv = VIGetDTVStatus() != 0;
-    bool pal60 = SCGetEuRgb60Mode();
-    bool progressive = SCGetProgressiveMode();
-    u8 aspect = SCGetAspectRatio();
-    u32 mode = VIGetTvFormat();
+    bool            dtv         = VIGetDTVStatus() != 0;
+    bool            pal60       = SCGetEuRgb60Mode();
+    bool            progressive = SCGetProgressiveMode();
+    u8              aspect      = SCGetAspectRatio();
+    u32             mode        = VIGetTvFormat();
 
     s_aspectRatio = aspect;
+
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmissing-braces"
 
     switch (mode) {
     case VI_NTSC:
@@ -596,40 +583,40 @@ GXRenderModeObj System::GetRenderMode()
         if (dtv && progressive) {
             // NTSC 480p
             gLoMem.threadInfo.videoMode = VI_NTSC;
+
             rmode = {
-                .tvMode = (VI_NTSC << 2) | 2,
-                .fbWidth = 608,
+                .tvMode    = (VI_NTSC << 2) | 2,
+                .fbWidth   = 608,
                 .efbHeight = 456,
                 .xfbHeight = 456,
-                .viX = aspect ? 17 : 25,
-                .viY = 12,
-                .viWidth = aspect ? 686 : 670,
-                .viHeight = 456,
-                .viXFB = 0,
-                .field = 0,
-                .aa = 0,
-                .sample = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
-                           6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6},
+                .viX       = static_cast<u16>(aspect ? 17 : 25),
+                .viY       = 12,
+                .viWidth   = static_cast<u16>(aspect ? 686 : 670),
+                .viHeight  = 456,
+                .viXFB     = 0,
+                .field     = 0,
+                .aa        = 0,
+                .sample = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6},
                 .vertFilter = {0, 0, 21, 22, 21, 0, 0},
             };
             break;
         } else {
             // NTSC 480i
             gLoMem.threadInfo.videoMode = VI_NTSC;
+
             rmode = {
-                .tvMode = VI_NTSC << 2,
-                .fbWidth = 608,
+                .tvMode    = VI_NTSC << 2,
+                .fbWidth   = 608,
                 .efbHeight = 456,
                 .xfbHeight = 456,
-                .viX = aspect ? 17 : 25,
-                .viY = 12,
-                .viWidth = aspect ? 686 : 670,
-                .viHeight = 456,
-                .viXFB = 1,
-                .field = 0,
-                .aa = 0,
-                .sample = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
-                           6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6},
+                .viX       = static_cast<u16>(aspect ? 17 : 25),
+                .viY       = 12,
+                .viWidth   = static_cast<u16>(aspect ? 686 : 670),
+                .viHeight  = 456,
+                .viXFB     = 1,
+                .field     = 0,
+                .aa        = 0,
+                .sample = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6},
                 .vertFilter = {7, 7, 12, 12, 12, 7, 7},
             };
             break;
@@ -640,20 +627,20 @@ GXRenderModeObj System::GetRenderMode()
         if (dtv && progressive) {
             // PAL60 progressive
             gLoMem.threadInfo.videoMode = VI_EURGB60;
+
             rmode = {
-                .tvMode = (VI_EURGB60 << 2) | 2,
-                .fbWidth = 608,
+                .tvMode    = (VI_EURGB60 << 2) | 2,
+                .fbWidth   = 608,
                 .efbHeight = 456,
                 .xfbHeight = 456,
-                .viX = aspect ? 17 : 25,
-                .viY = 12,
-                .viWidth = aspect ? 686 : 670,
-                .viHeight = 456,
-                .viXFB = 0,
-                .field = 0,
-                .aa = 0,
-                .sample = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
-                           6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6},
+                .viX       = static_cast<u16>(aspect ? 17 : 25),
+                .viY       = 12,
+                .viWidth   = static_cast<u16>(aspect ? 686 : 670),
+                .viHeight  = 456,
+                .viXFB     = 0,
+                .field     = 0,
+                .aa        = 0,
+                .sample = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6},
                 .vertFilter = {0, 0, 21, 22, 21, 0, 0},
             };
             break;
@@ -662,40 +649,40 @@ GXRenderModeObj System::GetRenderMode()
         if (pal60) {
             // PAL60 interlaced
             gLoMem.threadInfo.videoMode = VI_EURGB60;
+
             rmode = {
-                .tvMode = VI_EURGB60 << 2,
-                .fbWidth = 608,
+                .tvMode    = VI_EURGB60 << 2,
+                .fbWidth   = 608,
                 .efbHeight = 456,
                 .xfbHeight = 456,
-                .viX = aspect ? 17 : 25,
-                .viY = 12,
-                .viWidth = aspect ? 686 : 670,
-                .viHeight = 456,
-                .viXFB = 1,
-                .field = 0,
-                .aa = 0,
-                .sample = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
-                           6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6},
+                .viX       = static_cast<u16>(aspect ? 17 : 25),
+                .viY       = 12,
+                .viWidth   = static_cast<u16>(aspect ? 686 : 670),
+                .viHeight  = 456,
+                .viXFB     = 1,
+                .field     = 0,
+                .aa        = 0,
+                .sample = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6},
                 .vertFilter = {7, 7, 12, 12, 12, 7, 7},
             };
             break;
         } else {
             // PAL50 interlaced
             gLoMem.threadInfo.videoMode = VI_PAL;
+
             rmode = {
-                .tvMode = VI_PAL << 2,
-                .fbWidth = 608,
+                .tvMode    = VI_PAL << 2,
+                .fbWidth   = 608,
                 .efbHeight = 456,
                 .xfbHeight = 542,
-                .viX = aspect ? 19 : 27,
-                .viY = 16,
-                .viWidth = aspect ? 682 : 666,
-                .viHeight = 542,
-                .viXFB = 1,
-                .field = 0,
-                .aa = 0,
-                .sample = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
-                           6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6},
+                .viX       = static_cast<u16>(aspect ? 19 : 27),
+                .viY       = 16,
+                .viWidth   = static_cast<u16>(aspect ? 682 : 666),
+                .viHeight  = 542,
+                .viXFB     = 1,
+                .field     = 0,
+                .aa        = 0,
+                .sample = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6},
                 .vertFilter = {7, 7, 12, 12, 12, 7, 7},
             };
             break;
@@ -703,53 +690,54 @@ GXRenderModeObj System::GetRenderMode()
 
     case VI_MPAL:
         if (dtv && progressive) {
-            gLoMem.threadInfo.videoMode = VI_MPAL;
             // PAL-M 480p
+            gLoMem.threadInfo.videoMode = VI_MPAL;
+
             rmode = {
-                .tvMode = (VI_MPAL << 2) | 2,
-                .fbWidth = 608,
+                .tvMode    = (VI_MPAL << 2) | 2,
+                .fbWidth   = 608,
                 .efbHeight = 456,
                 .xfbHeight = 456,
-                .viX = aspect ? 17 : 25,
-                .viY = 12,
-                .viWidth = aspect ? 686 : 670,
-                .viHeight = 456,
-                .viXFB = 0,
-                .field = 0,
-                .aa = 0,
-                .sample = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
-                           6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6},
+                .viX       = static_cast<u16>(aspect ? 17 : 25),
+                .viY       = 12,
+                .viWidth   = static_cast<u16>(aspect ? 686 : 670),
+                .viHeight  = 456,
+                .viXFB     = 0,
+                .field     = 0,
+                .aa        = 0,
+                .sample = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6},
                 .vertFilter = {0, 0, 21, 22, 21, 0, 0},
             };
             break;
         } else {
-            gLoMem.threadInfo.videoMode = VI_MPAL;
             // PAL-M 480i
+            gLoMem.threadInfo.videoMode = VI_MPAL;
+
             rmode = {
-                .tvMode = VI_MPAL << 2,
-                .fbWidth = 608,
+                .tvMode    = VI_MPAL << 2,
+                .fbWidth   = 608,
                 .efbHeight = 456,
                 .xfbHeight = 456,
-                .viX = aspect ? 17 : 25,
-                .viY = 12,
-                .viWidth = aspect ? 686 : 670,
-                .viHeight = 456,
-                .viXFB = 1,
-                .field = 0,
-                .aa = 0,
-                .sample = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
-                           6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6},
+                .viX       = static_cast<u16>(aspect ? 17 : 25),
+                .viY       = 12,
+                .viWidth   = static_cast<u16>(aspect ? 686 : 670),
+                .viHeight  = 456,
+                .viXFB     = 1,
+                .field     = 0,
+                .aa        = 0,
+                .sample = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6},
                 .vertFilter = {7, 7, 12, 12, 12, 7, 7},
             };
             break;
         }
     }
 
+#pragma GCC diagnostic pop
+
     return rmode;
 }
 
-void ShutdownForApploader()
-{
+void ShutdownForApploader() {
     __OSUnRegisterStateEvent();
 
     OSDisableScheduler();

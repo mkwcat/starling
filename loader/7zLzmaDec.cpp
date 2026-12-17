@@ -3,10 +3,12 @@
 
 /* #include "Precomp.h" */
 
-#include <string.h>
+#include <cstring>
 
 /* #include "CpuArch.h" */
-#include "7zLzmaDec.h"
+#include "7zLzmaDec.hpp"
+
+using namespace std;
 
 #define kNumTopBits 24
 #define kTopValue ((UInt32)1 << kNumTopBits)

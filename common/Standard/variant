@@ -1,0 +1,552 @@
+#pragma once
+
+#include <cassert>
+#include <concepts>
+#include <cstddef>
+#include <memory>
+#include <type_traits>
+#include <utility>
+
+namespace std {
+
+template <class... Types>
+class variant;
+
+inline constexpr std::size_t variant_npos = -1;
+
+template <std::size_t I, class T>
+struct variant_alternative;
+
+template <std::size_t I, class T>
+using variant_alternative_t = typename std::variant_alternative<I, T>::type;
+
+template <class... Types>
+class variant {
+    template <std::size_t I, class T>
+    friend struct variant_alternative;
+
+    template <std::size_t I, class... Types_>
+    friend constexpr variant_alternative_t<I, variant<Types_...>>& get(variant<Types_...>& v);
+
+    template <std::size_t I, class... Types_>
+    friend constexpr variant_alternative_t<I, variant<Types_...>>&& get(variant<Types_...>&& v);
+
+    template <std::size_t I, class... Types_>
+    friend constexpr const variant_alternative_t<I, variant<Types_...>>&
+    get(const variant<Types_...>& v);
+
+    template <std::size_t I, class... Types_>
+    friend constexpr const variant_alternative_t<I, variant<Types_...>>&&
+    get(const variant<Types_...>&& v);
+
+    template <class T, class... Types_>
+    friend constexpr T& get(variant<Types_...>& v);
+
+    template <class T, class... Types_>
+    friend constexpr T&& get(variant<Types_...>&& v);
+
+    template <class T, class... Types_>
+    friend constexpr const T& get(const variant<Types_...>& v);
+
+    template <class T, class... Types_>
+    friend constexpr const T&& get(const variant<Types_...>&& v);
+
+    template <std::size_t I, class... Types_>
+    friend constexpr std::add_pointer_t<std::variant_alternative_t<I, std::variant<Types_...>>>
+    get_if(std::variant<Types_...>* pv) noexcept;
+
+    template <std::size_t I, class... Types_>
+    friend constexpr std::add_pointer_t<
+        const std::variant_alternative_t<I, std::variant<Types_...>>>
+    get_if(const std::variant<Types_...>* pv) noexcept;
+
+    template <class T, class... Types_>
+    friend constexpr std::add_pointer_t<T> get_if(std::variant<Types_...>* pv) noexcept;
+
+    template <class T, class... Types_>
+    friend constexpr std::add_pointer_t<const T> get_if(const std::variant<Types_...>* pv) noexcept;
+
+    template <class T, class... Types_>
+    friend constexpr bool holds_alternative(const variant<Types_...>& v) noexcept;
+
+    template <class... Types_>
+    friend constexpr bool
+    operator==(const std::variant<Types_...>& lhs, const std::variant<Types_...>& rhs);
+
+private:
+    // Instance Variables
+    // ^^^^^^
+
+    template <class...>
+    union storage {};
+
+    template <std::size_t I>
+    struct construct_index {};
+
+    template <class T, class... S>
+    union storage<T, S...> {
+        storage<S...> m_extra;
+        T             m_object;
+
+        constexpr storage()
+            : m_extra() {}
+
+        constexpr ~storage() {}
+
+        template <std::size_t I, class... Arg>
+        constexpr storage(
+            construct_index<I>, Arg&&... args
+        ) {
+            if constexpr (I == 0) {
+                std::construct_at(std::addressof(m_object), std::forward<Arg>(args)...);
+            } else {
+                std::construct_at(&m_extra, construct_index<I - 1>{}, std::forward<Arg>(args)...);
+            }
+        }
+
+        template <class... Arg>
+        constexpr storage(
+            std::size_t i, Arg&&... args
+        ) {
+            if (i == 0) {
+                std::construct_at(std::addressof(m_object), std::forward<Arg>(args)...);
+            } else {
+                std::construct_at(&m_extra, i - 1, std::forward<Arg>(args)...);
+            }
+        }
+
+        template <std::size_t I>
+        constexpr auto* get() {
+            if constexpr (I == 0) {
+                return std::addressof(m_object);
+            } else {
+                return m_extra.template get<I - 1>();
+            }
+        }
+
+        template <std::size_t I>
+        constexpr const auto* get_const() const {
+            if constexpr (I == 0) {
+                return std::addressof(m_object);
+            } else {
+                return m_extra.template get_const<I - 1>();
+            }
+        }
+    };
+
+    storage<Types...> m_storage;
+    std::size_t       m_switch;
+
+private:
+    // Private Utility Methods
+    // ^^^^^^
+
+    template <std::size_t I>
+    constexpr auto* get_storage() noexcept {
+        static_assert(I < sizeof...(Types), "Variant index out of range");
+        return m_storage.template get<I>();
+    }
+
+    template <std::size_t I>
+    constexpr const auto* get_const_storage() const noexcept {
+        static_assert(I < sizeof...(Types), "Variant index out of range");
+        return m_storage.template get_const<I>();
+    }
+
+    template <class T>
+    static constexpr std::size_t get_index_of = [] {
+        std::size_t pos = 0;
+        return ((std::same_as<T, Types> || (pos++, false)) || ...) ? pos : std::variant_npos;
+    }();
+
+    template <class... T>
+    static constexpr std::size_t get_constructible_index = [] {
+        std::size_t pos = 0;
+        return ((std::constructible_from<Types, T...> || (pos++, false)) || ...)
+                   ? pos
+                   : std::variant_npos;
+    }();
+
+    template <std::size_t... Indices>
+    constexpr void construct_from(
+        const variant& other, std::index_sequence<Indices...>
+    ) {
+        m_switch = other.m_switch;
+        ((other.m_switch == Indices &&
+          std::construct_at(
+              &m_storage, construct_index<Indices>{}, *other.get_const_storage<Indices>()
+          )),
+         ...);
+    }
+
+    template <std::size_t... Indices>
+    constexpr void construct_from(
+        variant&& other, std::index_sequence<Indices...>
+    ) {
+        m_switch = other.m_switch;
+        ((other.m_switch == Indices &&
+          std::construct_at(
+              &m_storage, construct_index<Indices>{}, std::move(*other.get_storage<Indices>())
+          )),
+         ...);
+    }
+
+    template <class... Arg>
+    constexpr void construct(
+        Arg&&... t
+    ) {
+        constexpr std::size_t pos = get_constructible_index<Arg&&...>;
+        static_assert(
+            pos != variant_npos, "Type is not constructible into any of the variant's alternatives"
+        );
+        if constexpr (pos != variant_npos) {
+            m_switch = pos;
+            std::construct_at(&m_storage, construct_index<pos>{}, std::forward<Arg>(t)...);
+        }
+    }
+
+    template <std::size_t I, class... Arg>
+    constexpr void construct_at(
+        Arg&&... t
+    ) {
+        if constexpr (I != variant_npos) {
+            m_switch = I;
+            std::construct_at(&m_storage, construct_index<I>{}, std::forward<Arg>(t)...);
+        }
+    }
+
+    template <class T, class... Arg>
+    constexpr void construct_type(
+        Arg&&... t
+    ) {
+        constexpr std::size_t pos = get_index_of<T>;
+        static_assert(
+            pos != variant_npos, "Type is not constructible into any of the variant's alternatives"
+        );
+        if constexpr (pos != variant_npos) {
+            m_switch = pos;
+            std::construct_at(&m_storage, construct_index<pos>{}, std::forward<Arg>(t)...);
+        }
+    }
+
+    template <std::size_t I>
+    static constexpr void destroy_at(
+        variant* object
+    ) {
+        std::destroy_at(object->get_storage<I>());
+    }
+
+    template <std::size_t... Indices>
+    constexpr void destroy(
+        std::index_sequence<Indices...>
+    ) {
+        if constexpr ((!std::is_trivially_destructible_v<Types> || ...)) {
+            using function_type                   = decltype(destroy_at<0>);
+            constexpr function_type* func_array[] = {
+                (std::is_trivially_destructible_v<Types> ? &destroy_at<Indices> : nullptr)...
+            };
+            if (auto* f = func_array[m_switch]) {
+                f(this);
+            }
+        }
+    }
+
+    template <std::size_t... Indices>
+    constexpr void destroy() {
+        destroy(std::make_index_sequence<sizeof...(Types)>{});
+    }
+
+    template <std::size_t I>
+    constexpr bool equals_by_index(
+        const variant& other
+    ) const {
+        if constexpr (is_same_v<std::monostate, __type_pack_element<I, Types...>>) {
+            return true;
+        } else {
+            constexpr bool equallable = requires(
+                const __type_pack_element<I, Types...>& a, const __type_pack_element<I, Types...>& b
+            ) {
+                { a == b } -> convertible_to<bool>;
+            };
+            if constexpr (equallable) {
+                return *get_const_storage<I>() == *other.get_const_storage<I>();
+            } else {
+                return false;
+            }
+        }
+    }
+
+    template <std::size_t... Indices>
+    constexpr bool equals(
+        const variant& other, std::index_sequence<Indices...>
+    ) const {
+        if (index() != other.index()) {
+            return false;
+        }
+        if (index() == variant_npos) {
+            return true;
+        }
+
+        bool result = true;
+        ((m_switch == Indices && (result = equals_by_index<Indices>(other))), ...);
+        return result;
+    }
+
+public:
+    // Structors
+    // ^^^^^^
+
+    constexpr variant() noexcept
+        : m_switch(0) {
+        std::construct_at(get_storage<0>());
+    }
+
+    constexpr variant(
+        const variant& other
+    ) noexcept
+        requires(std::is_copy_constructible_v<Types> && ...)
+    {
+        construct_from(other, std::make_index_sequence<sizeof...(Types)>());
+    }
+
+    constexpr variant(const variant& other) noexcept
+        requires(!std::is_copy_constructible_v<Types> && ...)
+    = delete;
+
+    constexpr variant(
+        variant&& other
+    ) noexcept
+        requires(std::is_move_constructible_v<Types> && ...)
+    {
+        construct_from(std::move(other), std::make_index_sequence<sizeof...(Types)>());
+    }
+
+    constexpr variant(variant&& other) noexcept
+        requires(!std::is_move_constructible_v<Types> && ...)
+    = delete;
+
+    template <class T>
+        requires(!std::same_as<std::remove_cvref_t<T>, variant>)
+    constexpr variant(
+        T&& t
+    ) noexcept {
+        construct<T>(std::forward<T>(t));
+    }
+
+    template <class T, class... Args>
+    constexpr explicit variant(
+        std::in_place_type_t<T>, Args&&... args
+    ) {
+        construct_type<T>(std::forward<Args>(args)...);
+    }
+
+    constexpr ~variant() { destroy(std::make_index_sequence<sizeof...(Types)>()); }
+
+public:
+    // Operator Overloads
+    // ^^^^^^
+    constexpr variant& operator=(
+        const variant& rhs
+    ) {
+        destroy();
+        construct_from(rhs, std::make_index_sequence<sizeof...(Types)>());
+        return *this;
+    }
+
+    constexpr variant& operator=(
+        variant&& rhs
+    ) {
+        destroy();
+        construct_from(std::move(rhs), std::make_index_sequence<sizeof...(Types)>());
+        return *this;
+    }
+
+    template <class T>
+    constexpr variant& operator=(
+        T&& rhs
+    ) {
+        destroy();
+        construct(std::forward<T>(rhs));
+        return *this;
+    }
+
+public:
+    // Instance Methods
+    // ^^^^^^
+
+    constexpr std::size_t index() const noexcept { return m_switch; }
+
+    template <class T, class... Args>
+        requires std::is_constructible_v<T, Args...>
+    constexpr T& emplace(
+        Args&&... args
+    ) {
+        constexpr std::size_t pos = get_index_of<T>;
+        static_assert(pos != variant_npos, "Type is not in variant");
+        if constexpr (pos != variant_npos) {
+            destroy();
+            construct_at<pos>(std::forward<Args>(args)...);
+            return *get_storage<pos>();
+        }
+    }
+
+    template <std::size_t I, class... Args>
+        requires std::is_constructible_v<std::variant_alternative_t<I, variant>, Args...>
+    constexpr std::variant_alternative_t<I, variant>& emplace(
+        Args&&... args
+    ) {
+        destroy();
+        construct_at<I>(std::forward<Args>(args)...);
+        return *get_storage<I>();
+    }
+};
+
+template <std::size_t I, class T>
+struct variant_alternative<I, const T> : std::add_const<std::variant_alternative_t<I, T>> {};
+
+template <std::size_t I, class... Types>
+struct variant_alternative<I, std::variant<Types...>> {
+    using type = __type_pack_element<I, Types...>;
+};
+
+template <std::size_t I, class... Types>
+constexpr std::variant_alternative_t<I, std::variant<Types...>>& get(
+    std::variant<Types...>& v
+) {
+    static_assert(I < sizeof...(Types), "Variant index out of range");
+    assert(v.index() == I);
+    return *v.template get_storage<I>();
+}
+
+template <std::size_t I, class... Types>
+constexpr std::variant_alternative_t<I, std::variant<Types...>>&& get(
+    std::variant<Types...>&& v
+) {
+    static_assert(I < sizeof...(Types), "Variant index out of range");
+    assert(v.index() == I);
+    return std::move(*v.template get_storage<I>());
+}
+
+template <std::size_t I, class... Types>
+constexpr const std::variant_alternative_t<I, std::variant<Types...>>& get(
+    const std::variant<Types...>& v
+) {
+    static_assert(I < sizeof...(Types), "Variant index out of range");
+    assert(v.index() == I);
+    return *v.template get_const_storage<I>();
+}
+
+template <std::size_t I, class... Types>
+constexpr const std::variant_alternative_t<I, std::variant<Types...>>&& get(
+    const std::variant<Types...>&& v
+) {
+    static_assert(I < sizeof...(Types), "Variant index out of range");
+    assert(v.index() == I);
+    return std::move(*v.template get_const_storage<I>());
+}
+
+template <class T, class... Types>
+constexpr T& get(
+    std::variant<Types...>& v
+) {
+    constexpr std::size_t index = std::variant<Types...>::template get_index_of<T>;
+    static_assert(index != variant_npos, "Type is not in variant");
+    return get<index>(v);
+}
+
+template <class T, class... Types>
+constexpr T&& get(
+    std::variant<Types...>&& v
+) {
+    constexpr std::size_t index = std::variant<Types...>::template get_index_of<T>;
+    static_assert(index != variant_npos, "Type is not in variant");
+    assert(v.index() == index);
+    return std::move(*v.template get_storage<index>());
+}
+
+template <class T, class... Types>
+constexpr const T& get(
+    const std::variant<Types...>& v
+) {
+    constexpr std::size_t index = std::variant<Types...>::template get_index_of<T>;
+    static_assert(index != variant_npos, "Type is not in variant");
+    assert(v.index() == index);
+    return *v.template get_const_storage<index>();
+}
+
+template <class T, class... Types>
+constexpr const T&& get(
+    const variant<Types...>&& v
+) {
+    constexpr std::size_t index = std::variant<Types...>::template get_index_of<T>;
+    static_assert(index != variant_npos, "Type is not in variant");
+    assert(v.index() == index);
+    return std::move(*v.template get_const_storage<index>());
+}
+
+template <std::size_t I, class... Types>
+constexpr std::add_pointer_t<std::variant_alternative_t<I, std::variant<Types...>>> get_if(
+    std::variant<Types...>* pv
+) noexcept {
+    if (I != pv->index()) {
+        return nullptr;
+    }
+    return pv->template get_storage<I>();
+}
+
+template <std::size_t I, class... Types>
+constexpr std::add_pointer_t<const std::variant_alternative_t<I, std::variant<Types...>>> get_if(
+    const std::variant<Types...>* pv
+) noexcept {
+    if (I != pv->index()) {
+        return nullptr;
+    }
+    return pv->template get_const_storage<I>();
+}
+
+template <class T, class... Types>
+constexpr std::add_pointer_t<T> get_if(
+    std::variant<Types...>* pv
+) noexcept {
+    constexpr std::size_t index = std::variant<Types...>::template get_index_of<T>;
+    static_assert(index != variant_npos, "Type is not in variant");
+    if (index != pv->index()) {
+        return nullptr;
+    }
+    return pv->template get_storage<index>();
+}
+
+template <class T, class... Types>
+constexpr std::add_pointer_t<const T> get_if(
+    const std::variant<Types...>* pv
+) noexcept {
+    constexpr std::size_t index = std::variant<Types...>::template get_index_of<T>;
+    static_assert(index != variant_npos, "Type is not in variant");
+    if (index != pv->index()) {
+        return nullptr;
+    }
+    return pv->template get_const_storage<index>();
+}
+
+template <class T, class... Types>
+constexpr bool holds_alternative(
+    const std::variant<Types...>& v
+) noexcept {
+    constexpr std::size_t index = std::variant<Types...>::template get_index_of<T>;
+    static_assert(index != variant_npos, "Type is not in variant");
+    return v.index() == index;
+}
+
+template <class... Types>
+constexpr bool operator==(
+    const std::variant<Types...>& lhs, const std::variant<Types...>& rhs
+) {
+    return lhs.equals(rhs, std::make_index_sequence<sizeof...(Types)>());
+}
+
+static_assert(
+    sizeof(std::variant<double>) ==
+    sizeof(std::variant<std::monostate, char, short, int, long, long long, double>)
+);
+
+} // namespace std

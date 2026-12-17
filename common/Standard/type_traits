@@ -1,0 +1,763 @@
+#pragma once
+
+#include <cstddef>
+
+namespace std {
+
+// Internal Macros
+// ^^^^^^
+
+#define __trait_predicate_c(__type, __name, ...) \
+    template <class T> \
+    struct __name : integral_constant<__type, __VA_ARGS__> {}; \
+    template <class T> \
+    constexpr __type __name##_v = __name<T>::value
+
+#define __trait_predicate_cc(__type, __name, ...) \
+    template <class T, class U> \
+    struct __name : integral_constant<__type, __VA_ARGS__> {}; \
+    template <class T, class U> \
+    constexpr __type __name##_v = __name<T, U>::value
+
+#define __trait_predicate_cu(__type, __name, ...) \
+    template <class T, unsigned N = 0> \
+    struct __name : integral_constant<__type, __VA_ARGS__> {}; \
+    template <class T, unsigned N = 0> \
+    constexpr __type __name##_v = __name<T, N>::value
+
+#define __trait_predicate_ccv(__type, __name, ...) \
+    template <class T, class... Args> \
+    struct __name : integral_constant<__type, __VA_ARGS__> {}; \
+    template <class T, class... Args> \
+    constexpr __type __name##_v = __name<T, Args...>::value
+
+#define __trait_identity(__name) \
+    template <class T> \
+    struct __name { \
+        using type = T; \
+    }; \
+    template <class T> \
+    using __name##_t = typename __name<T>::type
+
+#define __trait_expression(__name, ...) \
+    template <class T> \
+    struct __name { \
+        using type = __VA_ARGS__; \
+    }; \
+    template <class T> \
+    using __name##_t = typename __name<T>::type
+
+#define __trait_custom_expression(__name, __expression, ...) \
+    struct __name __VA_ARGS__ { \
+        using type = __expression; \
+    }
+
+#define __trait_transform_expression(__name, __expression, ...) \
+    template <class T> \
+    __trait_custom_expression(__name, __expression, __VA_ARGS__)
+
+#define __trait_transform(__name, ...) __trait_transform_expression(__name, T, __VA_ARGS__)
+
+#define __trait_specialization(__name, __expression, ...) \
+    template <> \
+    __trait_custom_expression(__name, __expression, __VA_ARGS__)
+
+// Helper Classes
+// ^^^^^^
+
+template <class T, T v>
+struct integral_constant {
+    static constexpr T value = v;
+    using value_type         = T;
+    using type               = integral_constant<T, v>;
+
+    constexpr operator value_type() const noexcept { return value; }
+};
+
+template <bool B>
+using bool_constant = integral_constant<bool, B>;
+using true_type     = bool_constant<true>;
+using false_type    = bool_constant<false>;
+
+// Forward declaration from <utility>
+template <class T>
+class reference_wrapper;
+
+// Type relations
+// ^^^^^^
+
+__trait_predicate_cc(bool, is_same, __is_same_as(T, U));
+__trait_predicate_cc(bool, is_base_of, __is_base_of(T, U));
+__trait_predicate_cc(bool, is_convertible, __is_convertible(T, U));
+__trait_predicate_cc(bool, is_nothrow_convertible, __is_nothrow_convertible(T, U));
+__trait_predicate_cc(bool, is_layout_compatible, __is_layout_compatible(T, U));
+__trait_predicate_cc(
+    bool, is_pointer_interconvertible_base_of, __is_pointer_interconvertible_base_of(T, U)
+);
+
+// Const-volatile modifications
+// ^^^^^^
+
+#if __has_builtin(__remove_const)
+__trait_expression(remove_const, __remove_const(T));
+#else
+__trait_identity(remove_const);
+__trait_transform(remove_const, <const T>);
+#endif
+
+#if __has_builtin(__remove_volatile)
+__trait_expression(remove_volatile, __remove_volatile(T));
+#else
+__trait_identity(remove_volatile);
+__trait_transform(remove_volatile, <volatile T>);
+#endif
+
+#if __has_builtin(__remove_cv)
+__trait_expression(remove_cv, __remove_cv(T));
+#else
+__trait_identity(remove_cv);
+__trait_transform(remove_cv, <const T>);
+__trait_transform(remove_cv, <volatile T>);
+__trait_transform(remove_cv, <const volatile T>);
+#endif
+
+__trait_expression(add_const, const T);
+__trait_expression(add_volatile, volatile T);
+__trait_expression(add_cv, const volatile T);
+
+// Reference modifications
+// ^^^^^^
+
+#if __has_builtin(__remove_reference_t)
+__trait_expression(remove_reference, __remove_reference_t(T));
+#else
+__trait_identity(remove_reference);
+__trait_transform(remove_reference, <T&>);
+__trait_transform(remove_reference, <T&&>);
+#endif
+
+// Array modifications
+// ^^^^^^
+
+#if __has_builtin(__remove_extent)
+__trait_expression(remove_extent, __remove_extent(T));
+#else
+__trait_identity(remove_extent);
+__trait_transform(remove_extent, <T[]>);
+template <class T, size_t N>
+__trait_custom_expression(remove_extent, T, <T[N]>);
+#endif
+
+#if __has_builtin(__remove_all_extents)
+__trait_expression(remove_all_extents, __remove_all_extents(T));
+#else
+__trait_identity(remove_all_extents);
+__trait_transform(remove_all_extents, <T[]>);
+template <class T, size_t N>
+__trait_custom_expression(remove_all_extents, remove_all_extents_t<T>, <T[N]>);
+#endif
+
+// Primary type categories
+// ^^^^^^
+
+__trait_predicate_c(bool, is_void, std::is_same_v<void, __remove_cv(T)>);
+__trait_predicate_c(bool, is_null_pointer, std::is_same_v<decltype(nullptr), __remove_cv(T)>);
+
+#if __has_builtin(__is_integral)
+__trait_predicate_c(bool, is_integral, __is_integral(T));
+#else
+__trait_predicate_c(
+    bool, is_integral,
+    std::is_same_v<T, bool> || std::is_same_v<T, char> || std::is_same_v<T, signed char> ||
+        std::is_same_v<T, unsigned char> || std::is_same_v<T, wchar_t> ||
+        std::is_same_v<T, char16_t> || std::is_same_v<T, char32_t> || std::is_same_v<T, short> ||
+        std::is_same_v<T, unsigned short> || std::is_same_v<T, int> ||
+        std::is_same_v<T, unsigned int> || std::is_same_v<T, long> ||
+        std::is_same_v<T, unsigned long> || std::is_same_v<T, long long> ||
+        std::is_same_v<T, unsigned long long>
+);
+#endif
+
+#if __has_builtin(__is_floating_point)
+__trait_predicate_c(bool, is_floating_point, __is_floating_point(T));
+#else
+__trait_predicate_c(
+    bool, is_floating_point,
+    is_same_v<T, float> || is_same_v<T, double> || is_same_v<T, long double>
+);
+#endif
+
+#if __has_builtin(__is_array)
+__trait_predicate_c(bool, is_array, __is_array(T));
+#endif
+#if __has_builtin(__is_pointer)
+__trait_predicate_c(bool, is_pointer, __is_pointer(T));
+#endif
+#if __has_builtin(__is_reference)
+__trait_predicate_c(bool, is_reference, __is_reference(T));
+#endif
+
+#if __has_builtin(__is_lvalue_reference) && __has_builtin(__is_rvalue_reference) && false
+__trait_predicate_c(bool, is_lvalue_reference, __is_lvalue_reference(T));
+__trait_predicate_c(bool, is_rvalue_reference, __is_rvalue_reference(T));
+#else
+__trait_predicate_c(
+    bool, is_lvalue_reference, is_reference_v<T>&& requires(T& t) {
+        // If T is an rvalue reference, it won't be able to bind to an lvalue without std::move
+        [](T) {
+        }(t);
+    }
+);
+__trait_predicate_c(bool, is_rvalue_reference, is_reference_v<T> && !is_lvalue_reference_v<T>);
+#endif
+
+#if __has_builtin(__is_member_object_pointer)
+__trait_predicate_c(bool, is_member_object_pointer, __is_member_object_pointer(T));
+#endif
+#if __has_builtin(__is_member_function_pointer)
+__trait_predicate_c(bool, is_member_function_pointer, __is_member_function_pointer(T));
+#endif
+#if __has_builtin(__is_enum)
+__trait_predicate_c(bool, is_enum, __is_enum(T));
+#endif
+#if __has_builtin(__is_union)
+__trait_predicate_c(bool, is_union, __is_union(T));
+#endif
+#if __has_builtin(__is_class)
+__trait_predicate_c(bool, is_class, __is_class(T));
+#endif
+#if __has_builtin(__is_function)
+__trait_predicate_c(bool, is_function, __is_function(T));
+#endif
+
+// Composite type categories
+// ^^^^^^
+
+#if __has_builtin(__is_arithmetic)
+__trait_predicate_c(bool, is_arithmetic, __is_arithmetic(T));
+#else
+__trait_predicate_c(bool, is_arithmetic, std::is_integral_v<T> || std::is_floating_point_v<T>);
+#endif
+
+#if __has_builtin(__is_fundamental)
+__trait_predicate_c(bool, is_fundamental, __is_fundamental(T));
+#endif
+#if __has_builtin(__is_object)
+__trait_predicate_c(bool, is_object, __is_object(T));
+#endif
+#if __has_builtin(__is_scalar)
+__trait_predicate_c(bool, is_scalar, __is_scalar(T));
+#endif
+#if __has_builtin(__is_compound)
+__trait_predicate_c(bool, is_compound, __is_compound(T));
+#endif
+#if __has_builtin(__is_member_pointer)
+__trait_predicate_c(bool, is_member_pointer, __is_member_pointer(T));
+#endif
+
+// Type properties
+// ^^^^^^
+
+#if __has_builtin(__is_const)
+__trait_predicate_c(bool, is_const, __is_const(T));
+#endif
+#if __has_builtin(__is_volatile)
+__trait_predicate_c(bool, is_volatile, __is_volatile(T));
+#endif
+#if __has_builtin(__is_trivially_copyable)
+__trait_predicate_c(bool, is_trivially_copyable, __is_trivially_copyable(T));
+#endif
+#if __has_builtin(__is_standard_layout)
+__trait_predicate_c(bool, is_standard_layout, __is_standard_layout(T));
+#endif
+#if __has_builtin(__is_empty)
+__trait_predicate_c(bool, is_empty, __is_empty(T));
+#endif
+#if __has_builtin(__is_polymorphic)
+__trait_predicate_c(bool, is_polymorphic, __is_polymorphic(T));
+#endif
+#if __has_builtin(__is_abstract)
+__trait_predicate_c(bool, is_abstract, __is_abstract(T));
+#endif
+#if __has_builtin(__is_final)
+__trait_predicate_c(bool, is_final, __is_final(T));
+#endif
+#if __has_builtin(__is_aggregate)
+__trait_predicate_c(bool, is_aggregate, __is_aggregate(T));
+#endif
+
+#if __has_builtin(__is_signed)
+__trait_predicate_c(bool, is_signed, __is_signed(T));
+#else
+__trait_predicate_c(bool, is_signed, std::is_arithmetic_v<T>&& requires { requires T(-1) < T(0); });
+#endif
+
+#if __has_builtin(__is_unsigned)
+__trait_predicate_c(bool, is_unsigned, __is_unsigned(T));
+#else
+__trait_predicate_c(
+    bool, is_unsigned, std::is_arithmetic_v<T>&& requires { requires T(0) < T(-1); }
+);
+#endif
+
+#if __has_builtin(__is_bounded_array)
+__trait_predicate_c(bool, is_bounded_array, __is_bounded_array(T));
+#endif
+#if __has_builtin(__is_unbounded_array)
+__trait_predicate_c(bool, is_unbounded_array, __is_unbounded_array(T));
+#else
+__trait_predicate_c(bool, is_unbounded_array, std::is_array_v<T> && !std::is_bounded_array_v<T>);
+#endif
+#if __has_builtin(__is_scoped_enum)
+__trait_predicate_c(bool, is_scoped_enum, __is_scoped_enum(T));
+#endif
+
+#if __has_builtin(__is_constructible)
+__trait_predicate_ccv(bool, is_constructible, __is_constructible(T, Args...));
+__trait_predicate_c(bool, is_default_constructible, is_constructible_v<T>);
+__trait_predicate_c(bool, is_copy_constructible, is_constructible_v<T, const T&>);
+__trait_predicate_c(bool, is_move_constructible, is_constructible_v<T, T&&>);
+#endif
+
+#if __has_builtin(__is_assignable)
+__trait_predicate_cc(bool, is_assignable, __is_assignable(T, U));
+__trait_predicate_c(bool, is_copy_assignable, is_assignable_v<T&, const T&>);
+__trait_predicate_c(bool, is_move_assignable, is_assignable_v<T, T&&>);
+#endif
+
+// is_swappable_with
+// is_swappable
+
+#if __has_builtin(__is_destructible) && false
+__trait_predicate_c(bool, is_destructible, __is_destructible(T));
+#else
+__trait_predicate_c(
+    bool, is_destructible,
+    std::is_reference_v<T> || (!std::is_unbounded_array_v<T> && !std::is_function_v<T> &&
+                               !std::is_void_v<T> && requires(std::remove_all_extents_t<T> t) {
+                                   []<class U>(U & u)
+                                       requires requires { u.~U(); }
+                                   {
+                                   }(t);
+                               })
+);
+#endif
+
+#if __has_builtin(__is_trivially_constructible)
+__trait_predicate_ccv(bool, is_trivially_constructible, __is_trivially_constructible(T, Args...));
+__trait_predicate_c(bool, is_trivially_default_constructible, is_trivially_constructible_v<T>);
+__trait_predicate_c(
+    bool, is_trivially_copy_constructible, is_trivially_constructible_v<T, const T&>
+);
+__trait_predicate_c(bool, is_trivially_move_constructible, is_trivially_constructible_v<T, T&&>);
+#endif
+
+#if __has_builtin(__is_trivially_assignable)
+__trait_predicate_cc(bool, is_trivially_assignable, __is_trivially_assignable(T, U));
+__trait_predicate_c(bool, is_trivially_copy_assignable, is_trivially_assignable_v<T&, const T&>);
+__trait_predicate_c(bool, is_trivially_move_assignable, is_trivially_assignable_v<T, T&&>);
+#endif
+
+#if __has_builtin(__is_trivially_destructible)
+__trait_predicate_c(bool, is_trivially_destructible, __is_trivially_destructible(T));
+#else
+__trait_predicate_c(
+    bool, is_trivially_destructible, std::is_destructible_v<T>&& __has_trivial_destructor(T)
+);
+#endif
+
+#if __has_builtin(__is_nothrow_constructible)
+__trait_predicate_ccv(bool, is_nothrow_constructible, __is_nothrow_constructible(T, Args...));
+__trait_predicate_c(bool, is_nothrow_default_constructible, is_nothrow_constructible_v<T>);
+__trait_predicate_c(bool, is_nothrow_copy_constructible, is_nothrow_constructible_v<T, const T&>);
+__trait_predicate_c(bool, is_nothrow_move_constructible, (is_nothrow_constructible_v<T, T&&>) );
+#endif
+
+#if __has_builtin(__is_nothrow_assignable)
+__trait_predicate_cc(bool, is_nothrow_assignable, __is_nothrow_assignable(T, U));
+__trait_predicate_c(bool, is_nothrow_copy_assignable, (is_nothrow_assignable_v<T&, const T&>) );
+__trait_predicate_c(bool, is_nothrow_move_assignable, (is_nothrow_assignable_v<T, T&&>) );
+#endif
+
+// is_nothrow_swappable_with
+// is_nothrow_swappable
+
+#if __has_builtin(__is_nothrow_destructible)
+__trait_predicate_c(bool, is_nothrow_destructible, __is_nothrow_destructible(T));
+#else
+__trait_predicate_c(
+    bool, is_nothrow_destructible,
+    std::is_reference_v<T> || (!std::is_unbounded_array_v<T> && !std::is_function_v<T> &&
+                               !std::is_void_v<T> && requires(std::remove_all_extents_t<T> t) {
+                                   []<class U>(U & u)
+                                       requires requires {
+                                           { u.~U() } noexcept;
+                                       }
+                                   {
+                                   }(t);
+                               })
+);
+#endif
+
+// is_implicit_lifetime
+
+#if __has_builtin(__has_virtual_destructor)
+__trait_predicate_c(bool, has_virtual_destructor, __has_virtual_destructor(T));
+#endif
+
+#if __has_builtin(__has_unique_object_representations)
+__trait_predicate_c(
+    bool, has_unique_object_representations, __has_unique_object_representations(T)
+);
+#endif
+
+// Type property queries
+// ^^^^^^
+
+__trait_predicate_c(size_t, alignment_of, alignof(T));
+
+#if __has_builtin(__array_rank)
+__trait_predicate_c(size_t, rank, __array_rank(T));
+#endif
+
+#if __has_builtin(__array_extent)
+__trait_predicate_cu(size_t, extent, __array_extent(T, N));
+#endif
+
+// Pointer modifications
+// ^^^^^^
+
+#if __has_builtin(__remove_pointer)
+__trait_expression(remove_pointer, __remove_pointer(T));
+#else
+__trait_identity(remove_pointer);
+__trait_transform(remove_pointer, <T*>);
+__trait_transform(remove_pointer, <T* const>);
+__trait_transform(remove_pointer, <T* volatile>);
+__trait_transform(remove_pointer, <T* const volatile>);
+#endif
+
+#if __has_builtin(__add_pointer)
+__trait_expression(add_pointer, __add_pointer(T));
+#else
+__trait_expression(add_pointer, T*);
+#endif
+
+// Other transformations
+// ^^^^^^
+
+__trait_identity(type_identity);
+
+#if __has_builtin(__remove_cvref)
+__trait_expression(remove_cvref, __remove_cvref(T));
+#else
+__trait_expression(remove_cvref, remove_cv_t<remove_reference_t<T>>);
+#endif
+
+template <bool B, class T = void>
+struct enable_if {};
+
+__trait_transform(enable_if, <true, T>);
+template <bool B, class T = void>
+using enable_if_t = typename enable_if<B, T>::type;
+
+template <bool B, class T, class F>
+__trait_custom_expression(conditional, T);
+template <class T, class F>
+__trait_custom_expression(conditional, F, <false, T, F>);
+template <bool B, class T, class F>
+using conditional_t = typename conditional<B, T, F>::type;
+
+#if __has_builtin(__decay) && false
+__trait_expression(decay, __decay(T));
+#else
+__trait_expression(
+    decay, //
+    conditional_t<
+        is_array_v<T>, add_pointer_t<remove_extent_t<remove_reference_t<T>>>,
+        conditional_t<
+            is_function_v<remove_reference_t<T>>, add_pointer_t<remove_reference_t<T>>,
+            remove_cvref_t<T>>>
+);
+#endif
+
+// common_type
+// basic_common_reference
+
+// common_reference
+#if __has_builtin(__underlying_type)
+__trait_expression(underlying_type, __underlying_type(T));
+#endif
+// apply_result
+
+__trait_identity(unwrap_reference);
+__trait_transform_expression(unwrap_reference, T, <reference_wrapper<T>>);
+
+__trait_expression(unwrap_ref_decay, unwrap_reference_t<std::decay_t<T>>);
+
+template <class...>
+using void_t = void;
+
+#if __has_builtin(__add_lvalue_reference)
+__trait_expression(add_lvalue_reference, __add_lvalue_reference(T));
+#else
+__trait_expression(add_lvalue_reference, std::conditional_t<std::is_void_v<T>, T, T&>);
+#endif
+
+#if __has_builtin(__add_rvalue_reference)
+__trait_expression(add_rvalue_reference, __add_rvalue_reference(T));
+#else
+__trait_expression(add_rvalue_reference, std::conditional_t<std::is_void_v<T>, T, T&&>);
+#endif
+
+namespace __::type_traits {
+
+template <std::size_t From, class... Types>
+using smallest_with_size = __type_pack_element<
+    [] {
+        std::size_t best_size = -1;
+        std::size_t best      = -1;
+        std::size_t pos       = 0;
+        (void) ((sizeof(Types) < best_size && sizeof(Types) >= From ? best = pos++,
+                 best_size = sizeof(Types), From == best_size : pos++, false) ||
+                ...);
+        return best;
+    }(),
+    Types...>;
+
+} // namespace __::type_traits
+
+// Sign modifications
+// ^^^^^^
+
+#if __has_builtin(__make_signed)
+__trait_expression(make_signed, __make_signed(T));
+#else
+template <class T>
+struct make_signed {
+    static_assert(
+        std::is_integral_v<T> || std::is_enum_v<T>, "Invalid type passed to std::make_signed"
+    );
+
+    using type = std::__::type_traits::smallest_with_size<
+        sizeof(T), signed char, short, int, long, long long>;
+};
+
+template <class T>
+using make_signed_t = typename std::make_signed<T>::type;
+
+__trait_specialization(make_signed, signed char, <char>);
+__trait_specialization(make_signed, signed char, <signed char>);
+__trait_specialization(make_signed, signed char, <unsigned char>);
+__trait_specialization(make_signed, short, <short>);
+__trait_specialization(make_signed, short, <unsigned short>);
+__trait_specialization(make_signed, int, <int>);
+__trait_specialization(make_signed, int, <unsigned int>);
+__trait_specialization(make_signed, long, <long>);
+__trait_specialization(make_signed, long, <unsigned long>);
+__trait_specialization(make_signed, long long, <long long>);
+__trait_specialization(make_signed, long long, <unsigned long long>);
+#endif
+
+#if __has_builtin(__make_unsigned)
+__trait_expression(make_unsigned, __make_unsigned(T));
+#else
+template <class T>
+struct make_unsigned {
+    static_assert(
+        std::is_integral_v<T> || std::is_enum_v<T>, "Invalid type passed to std::make_unsigned"
+    );
+
+    using type = std::__::type_traits::smallest_with_size<
+        sizeof(T), unsigned char, unsigned short, unsigned int, unsigned long, unsigned long long>;
+};
+
+template <class T>
+using make_unsigned_t = typename std::make_unsigned<T>::type;
+
+__trait_specialization(make_unsigned, unsigned char, <char>);
+__trait_specialization(make_unsigned, unsigned char, <signed char>);
+__trait_specialization(make_unsigned, unsigned char, <unsigned char>);
+__trait_specialization(make_unsigned, unsigned short, <short>);
+__trait_specialization(make_unsigned, unsigned short, <unsigned short>);
+__trait_specialization(make_unsigned, unsigned int, <int>);
+__trait_specialization(make_unsigned, unsigned int, <unsigned int>);
+__trait_specialization(make_unsigned, unsigned long, <long>);
+__trait_specialization(make_unsigned, unsigned long, <unsigned long>);
+__trait_specialization(make_unsigned, unsigned long long, <long long>);
+__trait_specialization(make_unsigned, unsigned long long, <unsigned long long>);
+#endif
+
+// Logical operator traits
+// ^^^^^^
+
+template <class...>
+struct conjunction : true_type {};
+
+template <class B1>
+struct conjunction<B1> : B1 {};
+
+template <class B1, class... Bn>
+struct conjunction<B1, Bn...> : conditional_t<bool(B1::value), conjunction<Bn...>, B1> {};
+
+template <class...>
+struct disjunction : false_type {};
+
+template <class B1>
+struct disjunction<B1> : B1 {};
+
+template <class B1, class... Bn>
+struct disjunction<B1, Bn...> : conditional_t<bool(B1::value), B1, disjunction<Bn...>> {};
+
+template <class B>
+struct negation : bool_constant<!static_cast<bool>(B::value)> {};
+
+// Invoke method
+// ^^^^^^
+
+namespace __::type_traits {
+
+template <class>
+static constexpr bool is_reference_wrapper_v = false;
+template <class U>
+static constexpr bool is_reference_wrapper_v<reference_wrapper<U>> = true;
+
+template <class T>
+static constexpr T&& forward(
+    remove_reference_t<T>& t
+) noexcept {
+    return static_cast<T&&>(t);
+}
+
+template <class T>
+static constexpr T&& forward(
+    remove_reference_t<T>&& t
+) noexcept {
+    return static_cast<T&&>(t);
+}
+
+template <class T>
+add_rvalue_reference_t<T> declval() noexcept {
+    static_assert(false, "declval not allowed in an evaluated context");
+}
+
+template <class C, class Pointed, class Object, class... Args>
+static constexpr decltype(auto) invoke_memptr(
+    Pointed C::* member, Object&& object, Args&&... args
+) {
+    constexpr bool is_member_function = is_function_v<Pointed>;
+    constexpr bool is_wrapped         = is_reference_wrapper_v<remove_cvref_t<Object>>;
+    constexpr bool is_derived_object =
+        is_same_v<C, remove_cvref_t<Object>> || is_base_of_v<C, remove_cvref_t<Object>>;
+
+    if constexpr (is_member_function) {
+        if constexpr (is_derived_object) {
+            return (forward<Object>(object).*member)(__::type_traits::forward<Args>(args)...);
+        } else if constexpr (is_wrapped) {
+            return (object.get().*member)(__::type_traits::forward<Args>(args)...);
+        } else {
+            return ((*__::type_traits::forward<Object>(object)).*member)(
+                __::type_traits::forward<Args>(args)...
+            );
+        }
+    } else {
+        static_assert(is_object_v<Pointed> && sizeof...(args) == 0);
+        if constexpr (is_derived_object) {
+            return __::type_traits::forward<Object>(object).*member;
+        } else if constexpr (is_wrapped) {
+            return object.get().*member;
+        } else {
+            return (*__::type_traits::forward<Object>(object)).*member;
+        }
+    }
+}
+
+template <class F, class... Args>
+constexpr decltype(auto) invoke(
+    F&& f, Args&&... args
+) {
+    if constexpr (is_member_pointer_v<remove_cvref_t<F>>) {
+        return __::type_traits::invoke_memptr(f, forward<Args>(args)...);
+    } else {
+        return __::type_traits::forward<F>(f)(forward<Args>(args)...);
+    }
+}
+
+struct empty {};
+
+template <class Fn, class... Args>
+concept is_invocable =
+    requires(Fn fn, Args&&... args) { __::type_traits::invoke(fn, static_cast<Args&&>(args)...); };
+
+template <class R, class Fn, class... Args>
+concept is_invocable_r = requires(Fn fn, Args&&... args) {
+    __::type_traits::invoke(fn, static_cast<Args&&>(args)...);
+    requires is_convertible_v<
+        decltype(__::type_traits::invoke(fn, static_cast<Args&&>(args)...)), R>;
+};
+
+template <class Fn, class... Args>
+concept is_nothrow_invocable = requires(Fn fn, Args&&... args) {
+    __::type_traits::invoke(fn, static_cast<Args&&>(args)...);
+    requires noexcept(__::type_traits::invoke(fn, static_cast<Args&&>(args)...));
+};
+
+template <class R, class Fn, class... Args>
+concept is_nothrow_invocable_r = requires(Fn fn, Args&&... args) {
+    invoke(fn, static_cast<Args&&>(args)...);
+    requires noexcept(__::type_traits::invoke(fn, static_cast<Args&&>(args)...));
+    requires is_convertible_v<
+        decltype(__::type_traits::invoke(fn, static_cast<Args&&>(args)...)), R>;
+};
+
+} // namespace __::type_traits
+
+template <class Fn, class... Args>
+struct is_invocable : integral_constant<bool, __::type_traits::is_invocable<Fn, Args...>> {};
+template <class Fn, class... Args>
+constexpr bool is_invocable_v = is_invocable<Fn, Args...>::value;
+
+template <class R, class Fn, class... Args>
+struct is_invocable_r : integral_constant<bool, __::type_traits::is_invocable_r<R, Fn, Args...>> {};
+template <class R, class Fn, class... Args>
+constexpr bool is_invocable_r_v = is_invocable_r<R, Fn, Args...>::value;
+
+template <class Fn, class... Args>
+struct is_nothrow_invocable
+    : integral_constant<bool, __::type_traits::is_nothrow_invocable<Fn, Args...>> {};
+template <class Fn, class... Args>
+constexpr bool is_nothrow_invocable_v = is_nothrow_invocable<Fn, Args...>::value;
+
+template <class R, class Fn, class... Args>
+struct is_nothrow_invocable_r
+    : integral_constant<bool, __::type_traits::is_nothrow_invocable_r<R, Fn, Args...>> {};
+template <class R, class Fn, class... Args>
+constexpr bool is_nothrow_invocable_r_v = is_nothrow_invocable_r<R, Fn, Args...>::value;
+
+template <class Fn, class... Args>
+struct invoke_result : conditional_t<
+                           !is_invocable_v<Fn, Args...>, __::type_traits::empty,
+                           type_identity<decltype(__::type_traits::invoke(
+                               __::type_traits::declval<Fn>(), __::type_traits::declval<Args>()...
+                           ))>> {};
+template <class Fn, class... Args>
+using invoke_result_t = invoke_result<Fn, Args...>::type;
+
+// Constant evaluation context
+// ^^^^^^
+
+constexpr bool is_constant_evaluated() noexcept {
+    return __builtin_is_constant_evaluated();
+}
+
+#undef __trait_predicate_c
+#undef __trait_predicate_cc
+#undef __trait_predicate_cu
+#undef __trait_predicate_ccv
+#undef __trait_identity
+#undef __trait_expression
+#undef __trait_custom_expression
+#undef __trait_transform_expression
+#undef __trait_transform
+
+} // namespace std

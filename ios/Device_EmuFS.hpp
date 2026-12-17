@@ -1,6 +1,6 @@
 // Device_EmuFS.hpp - Emulated IOS filesystem RM
 //   Written by MikeIsAStar
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0-only
 

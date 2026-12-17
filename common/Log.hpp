@@ -1,5 +1,5 @@
 // Log.hpp - Debug log
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0-only
 
@@ -7,8 +7,7 @@
 
 #include <cstdarg>
 
-namespace Log
-{
+namespace Log {
 
 enum class LogSource {
     System,
@@ -28,10 +27,10 @@ enum class LogSource {
 };
 
 enum class LogLevel {
-    INFO = 'I',
-    WARN = 'W',
+    INFO   = 'I',
+    WARN   = 'W',
     NOTICE = 'N',
-    ERROR = 'E',
+    ERROR  = 'E',
 };
 
 extern bool g_viLogEnabled;
@@ -41,20 +40,16 @@ extern bool g_useMutex;
 bool IsEnabled();
 
 void VPrint(
-    LogSource src, const char* srcStr, const char* funcStr, LogLevel level,
-    const char* format, va_list args
+    LogSource src, const char* srcStr, const char* funcStr, LogLevel level, const char* format,
+    std::va_list args
 );
 void Print(
-    LogSource src, const char* srcStr, const char* funcStr, LogLevel level,
-    const char* format, ...
+    LogSource src, const char* srcStr, const char* funcStr, LogLevel level, const char* format, ...
 );
 
 #define STR(f) #f
 
-#define PRINT(CHANNEL, LEVEL, ...)                                             \
-    Log::Print(                                                                \
-        Log::LogSource::CHANNEL, #CHANNEL, __FUNCTION__, Log::LogLevel::LEVEL, \
-        __VA_ARGS__                                                            \
-    )
+#define PRINT(CHANNEL, LEVEL, ...) \
+    Log::Print(Log::LogSource::CHANNEL, #CHANNEL, __FUNCTION__, Log::LogLevel::LEVEL, __VA_ARGS__)
 
 } // namespace Log

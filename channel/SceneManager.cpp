@@ -1,4 +1,5 @@
 #include "SceneManager.hpp"
+
 #include "ResourceManager.hpp"
 #include "System.hpp"
 #include <Import_Rgnsel.hpp>
@@ -7,22 +8,19 @@
 #include <cstring>
 #include <utility>
 
-namespace Channel
-{
+namespace Channel {
 
-SceneManager::SceneManager()
-{
+SceneManager::SceneManager() {
     m_gameListStage = GameListStage::LOADING;
     m_gameListThread.Create(&GameList_Entry, this);
     m_gameListUpdate = false;
-    m_frameNum = 0;
+    m_frameNum       = 0;
 }
 
 /**
  * Run once per frame.
  */
-void SceneManager::Tick()
-{
+void SceneManager::Tick() {
     switch (m_gameListStage) {
     case GameListStage::FADE_OUT:
         // TODO: Have an actual fade here, start the thread once the fade has
@@ -42,7 +40,7 @@ void SceneManager::Tick()
     case GameListStage::READY:
         if (m_gameListUpdate) {
             m_gameListUpdate = false;
-            m_gameListStage = GameListStage::FADE_OUT;
+            m_gameListStage  = GameListStage::FADE_OUT;
         }
 
         Draw_GameList();
@@ -54,13 +52,14 @@ void SceneManager::Tick()
 
 struct GlobalPosition {
     nw4r::math::VEC3 position;
-    nw4r::lyt::Size size;
+    nw4r::lyt::Size  size;
 };
 
-static GlobalPosition GetGlobalPanePos(nw4r::lyt::Pane* pane)
-{
-    auto mtx = pane->GetGlobalMtx();
-    auto size = pane->GetSize();
+static GlobalPosition GetGlobalPanePos(
+    nw4r::lyt::Pane* pane
+) {
+    auto             mtx  = pane->GetGlobalMtx();
+    auto             size = pane->GetSize();
 
     nw4r::math::VEC3 vec0, vec1, vec2;
 
@@ -146,37 +145,35 @@ static GlobalPosition GetGlobalPanePos(nw4r::lyt::Pane* pane)
 
     return {
         .position = position,
-        .size =
-            {
-                .width = sizeVec1.x,
+        .size     = {
+                .width  = sizeVec1.x,
                 .height = sizeVec1.y,
-            },
+        },
     };
 }
 
 /**
  * Draw the game select buttons to the screen.
  */
-void SceneManager::Draw_GameList()
-{
+void SceneManager::Draw_GameList() {
     for (auto& entry : m_gameList) {
         if (entry.m_hasIcon) {
-            auto bannerPos = GetGlobalPanePos(entry.m_bannerWindowPane);
+            auto bannerPos      = GetGlobalPanePos(entry.m_bannerWindowPane);
             auto bannerRootPane = entry.m_iconLayout->GetRootPane();
-            auto rect = System::GetProjectionRect();
-            auto rmode = System::GetCurrentRenderMode();
+            auto rect           = System::GetProjectionRect();
+            auto rmode          = System::GetCurrentRenderMode();
 
             entry.m_iconAnimation->SetFrame(
                 std::fmod(m_frameNum, entry.m_iconAnimation->GetFrameSize())
             );
 
-            bannerRootPane->SetPosition(nw4r::math::VEC3(
-                bannerPos.position.x, bannerPos.position.y, -50
-            ));
+            bannerRootPane->SetPosition(
+                nw4r::math::VEC3(bannerPos.position.x, bannerPos.position.y, -50)
+            );
 
-            bannerRootPane->SetScale(nw4r::math::VEC2(
-                bannerPos.size.height / 45.714, bannerPos.size.height / 45.714
-            ));
+            bannerRootPane->SetScale(
+                nw4r::math::VEC2(bannerPos.size.height / 45.714, bannerPos.size.height / 45.714)
+            );
 
             float bannerX =
                 // Adjust position to left side of frame
@@ -189,13 +186,11 @@ void SceneManager::Draw_GameList()
 
             float bannerXSize =
                 // Get full width based on height
-                (bannerPos.size.height * 4) *
-                ((rmode.fbWidth / 2) / rect.right);
+                (bannerPos.size.height * 4) * ((rmode.fbWidth / 2) / rect.right);
 
             GXSetScissor(
-                bannerX + 1,
-                229 - (bannerPos.position.y + bannerPos.size.height),
-                bannerXSize - 2, bannerPos.size.height * 2 - 2
+                bannerX + 1, 229 - (bannerPos.position.y + bannerPos.size.height), bannerXSize - 2,
+                bannerPos.size.height * 2 - 2
             );
 
             entry.m_iconLayout->Animate();
@@ -213,8 +208,7 @@ void SceneManager::Draw_GameList()
     }
 }
 
-void SceneManager::GameList_CheckUpdate()
-{
+void SceneManager::GameList_CheckUpdate() {
     if (m_gameListStage != GameListStage::LOADING) {
         return;
     }
@@ -236,20 +230,19 @@ void SceneManager::GameList_CheckUpdate()
     m_gameListStage = GameListStage::FADE_IN;
 }
 
-void SceneManager::GameList_Entry(void* arg)
-{
+void SceneManager::GameList_Entry(
+    void* arg
+) {
     SceneManager* sceneManager = reinterpret_cast<SceneManager*>(arg);
 
     sceneManager->GameList_CheckUpdate();
 }
 
 void SceneManager::Button::Create(
-    nw4r::lyt::Layout* layout, const char* touchPane,
-    const char* anim_freeToSelect, const char* anim_selectToFree
-)
-{
-    nw4r::lyt::ArcResourceAccessor* resAsr =
-        System::GetResourceManager()->GetChannelArchive();
+    nw4r::lyt::Layout* layout, const char* touchPane, const char* anim_freeToSelect,
+    const char* anim_selectToFree
+) {
+    nw4r::lyt::ArcResourceAccessor* resAsr = System::GetResourceManager()->GetChannelArchive();
 
     assert(layout);
     m_layout = layout;
@@ -265,9 +258,7 @@ void SceneManager::Button::Create(
 
     m_animFreeToSelect = nullptr;
     if (anim_freeToSelect) {
-        void* anim = resAsr->GetResource(
-            nw4r::lyt::ARC_TYPE_ANIM, anim_freeToSelect, nullptr
-        );
+        void* anim = resAsr->GetResource(nw4r::lyt::ARC_TYPE_ANIM, anim_freeToSelect, nullptr);
         assert(anim);
 
         m_animFreeToSelect = m_layout->CreateAnimTransform(anim, resAsr);
@@ -276,9 +267,7 @@ void SceneManager::Button::Create(
 
     m_animSelectToFree = nullptr;
     if (anim_selectToFree) {
-        void* anim = resAsr->GetResource(
-            nw4r::lyt::ARC_TYPE_ANIM, anim_selectToFree, nullptr
-        );
+        void* anim = resAsr->GetResource(nw4r::lyt::ARC_TYPE_ANIM, anim_selectToFree, nullptr);
         assert(anim);
 
         m_animSelectToFree = m_layout->CreateAnimTransform(anim, resAsr);
@@ -286,13 +275,12 @@ void SceneManager::Button::Create(
     }
 }
 
-void SceneManager::Button::Calc()
-{
+void SceneManager::Button::Calc() {
     GlobalPosition touchPos = GetGlobalPanePos(m_touchPane);
 
-    bool touch = false;
+    bool           touch = false;
 
-    auto pointerPos = System::GetPointerPosition();
+    auto           pointerPos = System::GetPointerPosition();
     if (pointerPos) {
         if (pointerPos->x > (touchPos.position.x - touchPos.size.width) &&
             pointerPos->x < (touchPos.position.x + touchPos.size.width) &&
@@ -311,8 +299,7 @@ void SceneManager::Button::Calc()
 
     case AnimTag::FREE_TO_SELECT:
         if (m_animFreeToSelect) {
-            if (m_animFreeToSelect->GetFrame() ==
-                m_animFreeToSelect->GetFrameSize() - 1) {
+            if (m_animFreeToSelect->GetFrame() == m_animFreeToSelect->GetFrameSize() - 1) {
                 m_animTag = AnimTag::SELECT;
             }
 
@@ -335,8 +322,7 @@ void SceneManager::Button::Calc()
 
     case AnimTag::SELECT_TO_FREE:
         if (m_animSelectToFree) {
-            if (m_animSelectToFree->GetFrame() ==
-                m_animSelectToFree->GetFrameSize() - 1) {
+            if (m_animSelectToFree->GetFrame() == m_animSelectToFree->GetFrameSize() - 1) {
                 m_animTag = AnimTag::FREE;
             }
 
@@ -353,8 +339,7 @@ void SceneManager::Button::Calc()
     }
 }
 
-void SceneManager::Button::FreeToSelect()
-{
+void SceneManager::Button::FreeToSelect() {
     UnbindAnimation();
 
     m_animTag = AnimTag::FREE_TO_SELECT;
@@ -371,8 +356,7 @@ void SceneManager::Button::FreeToSelect()
     }
 }
 
-void SceneManager::Button::SelectToFree()
-{
+void SceneManager::Button::SelectToFree() {
     UnbindAnimation();
 
     m_animTag = AnimTag::SELECT_TO_FREE;
@@ -389,8 +373,7 @@ void SceneManager::Button::SelectToFree()
     }
 }
 
-void SceneManager::Button::UnbindAnimation()
-{
+void SceneManager::Button::UnbindAnimation() {
     if (m_animFreeToSelect) {
         m_layout->UnbindAnimation(m_animFreeToSelect);
     }
@@ -402,18 +385,14 @@ void SceneManager::Button::UnbindAnimation()
 
 SceneManager::LayoutGameEntry::LayoutGameEntry(
     GameList::GameEntry from, float x, float y
-)
-{
+) {
     m_deviceId = from.m_deviceId;
-    memcpy(m_titleId, from.m_titleId, sizeof(m_titleId));
+    std::memcpy(m_titleId, from.m_titleId, sizeof(m_titleId));
     m_revision = from.m_revision;
 
-    nw4r::lyt::ArcResourceAccessor* resAsr =
-        System::GetResourceManager()->GetChannelArchive();
+    nw4r::lyt::ArcResourceAccessor* resAsr = System::GetResourceManager()->GetChannelArchive();
 
-    void* blyt = resAsr->GetResource(
-        nw4r::lyt::ARC_TYPE_BLYT, "game_button.brlyt", nullptr
-    );
+    void* blyt = resAsr->GetResource(nw4r::lyt::ARC_TYPE_BLYT, "game_button.brlyt", nullptr);
     assert(blyt);
 
     m_buttonLayout = std::make_unique<nw4r::lyt::Layout>();
@@ -436,11 +415,10 @@ SceneManager::LayoutGameEntry::LayoutGameEntry(
     blyt = resAsr->GetResource(nw4r::lyt::ARC_TYPE_BLYT, "icon.brlyt", nullptr);
 
     m_iconLayout = std::make_unique<nw4r::lyt::Layout>();
-    result = m_iconLayout->Build(blyt, resAsr);
+    result       = m_iconLayout->Build(blyt, resAsr);
     assert(result);
 
-    void* anim =
-        resAsr->GetResource(nw4r::lyt::ARC_TYPE_ANIM, "icon.brlan", nullptr);
+    void* anim = resAsr->GetResource(nw4r::lyt::ARC_TYPE_ANIM, "icon.brlan", nullptr);
     assert(anim);
 
     m_iconAnimation = m_iconLayout->CreateAnimTransform(anim, resAsr);

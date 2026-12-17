@@ -1,0 +1,29 @@
+#pragma once
+
+#ifdef NDEBUG
+
+#  define assert(...) (static_cast<void>(0))
+
+#else
+
+namespace std::__ {
+
+struct stored_assert {
+    const char* file;
+    const char* expr;
+    int         line;
+
+    [[noreturn]]
+    void abort() const;
+};
+
+} // namespace std::__
+
+#  define assert(...) \
+      ((__VA_ARGS__) ? static_cast<void>(0) \
+                     : [] [[__gnu__::__always_inline__]] [[__noreturn__]] -> void { \
+        static constinit ::std::__::stored_assert v = {__FILE_NAME__, #__VA_ARGS__, __LINE__}; \
+        v.abort(); \
+      }())
+
+#endif

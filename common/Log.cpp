@@ -1,9 +1,10 @@
 // Log.cpp - Debug log
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0-only
 
 #include "Log.hpp"
+
 #include <Console.hpp>
 #include <OS.hpp>
 #include <Types.h>
@@ -15,20 +16,18 @@
 #include <cstdio>
 #include <cstring>
 
-bool Log::g_viLogEnabled = true;
-bool Log::g_useMutex = false;
+bool          Log::g_viLogEnabled = true;
+bool          Log::g_useMutex     = false;
 
 static Mutex* s_logMutex;
 
-bool Log::IsEnabled()
-{
+bool Log::IsEnabled() {
     if (g_viLogEnabled) {
         return true;
     }
 
 #ifdef TARGET_IOS
-    if (DiskManager::s_instance != nullptr &&
-        DiskManager::s_instance->IsLogEnabled()) {
+    if (DiskManager::s_instance != nullptr && DiskManager::s_instance->IsLogEnabled()) {
         return true;
     }
 #endif
@@ -38,10 +37,9 @@ bool Log::IsEnabled()
 
 void Log::VPrint(
     [[maybe_unused]] LogSource src, [[maybe_unused]] const char* srcStr,
-    [[maybe_unused]] const char* funcStr, [[maybe_unused]] LogLevel level,
-    const char* format, va_list args
-)
-{
+    [[maybe_unused]] const char* funcStr, [[maybe_unused]] LogLevel level, const char* format,
+    std::va_list args
+) {
     if (!IsEnabled()) {
         return;
     }
@@ -55,9 +53,9 @@ void Log::VPrint(
 
     static std::array<char, 256> s_logBuffer;
 
-    u32 len = vsnprintf(&s_logBuffer[0], s_logBuffer.size(), format, args);
+    u32 len = std::vsnprintf(&s_logBuffer[0], s_logBuffer.size(), format, args);
     if (len >= s_logBuffer.size()) {
-        len = s_logBuffer.size() - 1;
+        len              = s_logBuffer.size() - 1;
         s_logBuffer[len] = 0;
     }
 
@@ -68,14 +66,13 @@ void Log::VPrint(
 
     static std::array<char, 256> s_printBuffer;
 
-    len = snprintf(
-        &s_printBuffer[0], s_printBuffer.size(), "%c[%s %s] %s\n", char(level),
-        srcStr, funcStr, s_logBuffer.data()
+    len = std::snprintf(
+        &s_printBuffer[0], s_printBuffer.size(), "%c[%s %s] %s\n", char(level), srcStr, funcStr,
+        s_logBuffer.data()
     );
 
 #ifdef TARGET_IOS
-    if (DiskManager::s_instance != nullptr &&
-        DiskManager::s_instance->IsLogEnabled() &&
+    if (DiskManager::s_instance != nullptr && DiskManager::s_instance->IsLogEnabled() &&
         src != LogSource::IOS_SDCard) {
         DiskManager::s_instance->WriteToLog(&s_printBuffer[0], len);
     }
@@ -91,11 +88,9 @@ void Log::VPrint(
 }
 
 void Log::Print(
-    LogSource src, const char* srcStr, const char* funcStr, LogLevel level,
-    const char* format, ...
-)
-{
-    va_list args;
+    LogSource src, const char* srcStr, const char* funcStr, LogLevel level, const char* format, ...
+) {
+    std::va_list args;
     va_start(args, format);
     VPrint(src, srcStr, funcStr, level, format, args);
     va_end(args);

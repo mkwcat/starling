@@ -5,14 +5,12 @@
 #pragma once
 
 #include <Types.h>
-#include <assert.h>
-#include <string.h>
-#include <strings.h>
-
-#ifdef __cplusplus
-#  include <cassert>
-#  include <cstring>
-#endif
+#include <bit>
+#include <cassert>
+#include <cctype>
+#include <concepts>
+#include <cstring>
+#include <type_traits>
 
 #define PRAGMA(...) _Pragma(#__VA_ARGS__)
 
@@ -46,7 +44,7 @@
 
 #ifdef __cplusplus
 #  define EXTERN_C_START extern "C" {
-#  define EXTERN_C_END }
+#  define EXTERN_C_END   }
 #else
 #  define EXTERN_C_START
 #  define EXTERN_C_END
@@ -60,24 +58,22 @@
 
 #ifdef TARGET_IOS
 
-#  define ASM_ARM_FUNCTION(_PROTOTYPE, ...)                                    \
-      PRAGMA(GCC diagnostic push)                                              \
-      PRAGMA(GCC diagnostic ignored "-Wreturn-type")                           \
-      PRAGMA(GCC diagnostic ignored "-Wunused-parameter")                      \
-      ATTRIBUTE(naked) ATTRIBUTE_TARGET(arm) ATTRIBUTE_NOINLINE _PROTOTYPE     \
-      {                                                                        \
-          ASM(__VA_ARGS__);                                                    \
-      }                                                                        \
+#  define ASM_ARM_FUNCTION(_PROTOTYPE, ...) \
+      PRAGMA(GCC diagnostic push) \
+      PRAGMA(GCC diagnostic ignored "-Wreturn-type") \
+      PRAGMA(GCC diagnostic ignored "-Wunused-parameter") \
+      ATTRIBUTE(naked) ATTRIBUTE_TARGET(arm) ATTRIBUTE_NOINLINE _PROTOTYPE { \
+          ASM(__VA_ARGS__); \
+      } \
       PRAGMA(GCC diagnostic pop)
 
-#  define ASM_THUMB_FUNCTION(_PROTOTYPE, ...)                                  \
-      PRAGMA(GCC diagnostic push)                                              \
-      PRAGMA(GCC diagnostic ignored "-Wreturn-type")                           \
-      PRAGMA(GCC diagnostic ignored "-Wunused-parameter")                      \
-      ATTRIBUTE(naked) ATTRIBUTE_TARGET(thumb) ATTRIBUTE_NOINLINE _PROTOTYPE   \
-      {                                                                        \
-          ASM(__VA_ARGS__);                                                    \
-      }                                                                        \
+#  define ASM_THUMB_FUNCTION(_PROTOTYPE, ...) \
+      PRAGMA(GCC diagnostic push) \
+      PRAGMA(GCC diagnostic ignored "-Wreturn-type") \
+      PRAGMA(GCC diagnostic ignored "-Wunused-parameter") \
+      ATTRIBUTE(naked) ATTRIBUTE_TARGET(thumb) ATTRIBUTE_NOINLINE _PROTOTYPE { \
+          ASM(__VA_ARGS__); \
+      } \
       PRAGMA(GCC diagnostic pop);
 
 #  define ASM_PPC_FUNCTION(PROTOTYPE, ...)
@@ -88,210 +84,308 @@
 
 #  define ASM_THUMB_FUNCTION(_PROTOTYPE, ...)
 
-#  define ASM_PPC_FUNCTION(_PROTOTYPE, ...)                                    \
-      PRAGMA(GCC diagnostic push)                                              \
-      PRAGMA(GCC diagnostic ignored "-Wreturn-type")                           \
-      PRAGMA(GCC diagnostic ignored "-Wunused-parameter")                      \
-      ATTRIBUTE_OPTIMIZE(Os) _PROTOTYPE                                        \
-      {                                                                        \
-          ASM(__VA_ARGS__);                                                    \
-          __builtin_unreachable();                                             \
-      }                                                                        \
+#  define ASM_PPC_FUNCTION(_PROTOTYPE, ...) \
+      PRAGMA(GCC diagnostic push) \
+      PRAGMA(GCC diagnostic ignored "-Wreturn-type") \
+      PRAGMA(GCC diagnostic ignored "-Wunused-parameter") \
+      ATTRIBUTE_OPTIMIZE(Os) _PROTOTYPE { \
+          ASM(__VA_ARGS__); \
+          __builtin_unreachable(); \
+      } \
       PRAGMA(GCC diagnostic pop)
 
 #endif
 
-#ifdef __cplusplus
+template <class T>
+constexpr std::make_unsigned_t<T> ToUnsigned(
+    T value
+) {
+    return static_cast<std::make_unsigned_t<T>>(value);
+}
 
 template <typename T>
-constexpr T AlignUp(T num, unsigned int align)
-{
+constexpr T AlignUp(
+    T num, unsigned int align
+) {
     u32 raw = (u32) num;
     return (T) ((raw + align - 1) & -align);
 }
 
 template <typename T>
-constexpr T AlignDown(T num, unsigned int align)
-{
+constexpr T AlignDown(
+    T num, unsigned int align
+) {
     u32 raw = (u32) num;
     return (T) (raw & -align);
 }
 
 template <class T>
-constexpr bool IsAligned(T addr, unsigned int align)
-{
+constexpr bool IsAligned(
+    T addr, unsigned int align
+) {
     return !((u32) addr & (align - 1));
 }
 
 template <class T1, class T2>
-constexpr bool CheckBounds(T1 bounds, size_t boundLen, T2 buffer, size_t len)
-{
-    size_t low = (size_t) bounds;
-    size_t high = low + boundLen;
-    size_t inside = (size_t) buffer;
-    size_t insidehi = inside + len;
+constexpr bool CheckBounds(
+    T1 bounds, std::size_t boundLen, T2 buffer, std::size_t len
+) {
+    std::size_t low      = std::size_t(bounds);
+    std::size_t high     = low + boundLen;
+    std::size_t inside   = std::size_t(buffer);
+    std::size_t insidehi = inside + len;
 
-    return (high >= low) && (insidehi >= inside) && (inside >= low) &&
-           (insidehi <= high);
+    return (high >= low) && (insidehi >= inside) && (inside >= low) && (insidehi <= high);
 }
 
 template <class T>
-constexpr bool InMEM1(T addr)
-{
-    const u32 value = (u32) addr;
+constexpr bool InMEM1(
+    T addr
+) {
+    const u32 value = u32(addr);
     return value < 0x01800000;
 }
 
 template <class T>
-constexpr bool InMEM2(T addr)
-{
-    const u32 value = (u32) addr;
+constexpr bool InMEM2(
+    T addr
+) {
+    const u32 value = u32(addr);
     return (value >= 0x10000000) && (value < 0x14000000);
 }
 
 template <class T>
-constexpr bool InMEM1Effective(T addr)
-{
-    const u32 value = (u32) addr;
+constexpr bool InMEM1Effective(
+    T addr
+) {
+    const u32 value = u32(addr);
     return (value >= 0x80000000) && (value < 0x81800000);
 }
 
 template <class T>
-constexpr bool InMEM2Effective(T addr)
-{
-    const u32 value = (u32) addr;
+constexpr bool InMEM2Effective(
+    T addr
+) {
+    const u32 value = u32(addr);
     return (value >= 0x90000000) && (value < 0x94000000);
 }
 
-static inline bool StrEndsWith(const char* str, const char* with)
-{
-    auto strLen = strlen(str);
-    auto withLen = strlen(with);
+inline bool StrEndsWith(
+    const char* str, const char* with
+) {
+    auto strLen  = std::strlen(str);
+    auto withLen = std::strlen(with);
 
     if (withLen > strLen) {
         return false;
     }
 
-    return strcmp(str + strLen - withLen, with) == 0;
+    return std::strcmp(str + strLen - withLen, with) == 0;
 }
 
-static inline bool StrNoCaseEndsWith(const char* str, const char* with)
-{
-    auto strLen = strlen(str);
-    auto withLen = strlen(with);
+constexpr bool StrCaseCmp(
+    const char* s1, const char* s2, std::size_t n = -1u
+) {
+    std::size_t i = 0;
+    for (; i < n && std::tolower(s1[i - 1]) == std::tolower(s2[i]); i++) {
+        if (s1[i] == '\0') {
+            break;
+        }
+    }
+    return i < n ? s1[i] - s2[i] : 0;
+}
 
+inline bool StrNoCaseEndsWith(
+    const char* str, const char* with
+) {
+    auto strLen  = std::strlen(str);
+    auto withLen = std::strlen(with);
     if (withLen > strLen) {
         return false;
     }
-
-    return strcasecmp(str + strLen - withLen, with) == 0;
+    return StrCaseCmp(str + strLen - withLen, with) == 0;
 }
 
-#endif
-
-static inline u32 U64Hi(u64 value)
-{
+constexpr u32 U64Hi(
+    u64 value
+) {
     return value >> 32;
 }
 
-static inline u32 U64Lo(u64 value)
-{
+constexpr u32 U64Lo(
+    u64 value
+) {
     return value & 0xFFFFFFFF;
 }
 
-static inline u32 ByteSwapU32(u32 val)
-{
-    return ((val & 0xFF) << 24) | ((val & 0xFF00) << 8) |
-           ((val & 0xFF0000) >> 8) | ((val & 0xFF000000) >> 24);
+template <std::endian Endian = std::endian::native, class T>
+T SwapTo(
+    T v
+) {
+    if constexpr (Endian == std::endian::native || sizeof(T) <= 1) {
+        return v;
+    } else {
+#if defined(__GNUC__)
+        if constexpr (std::integral<T>) {
+            if constexpr (sizeof(T) == 2) {
+                return static_cast<T>(__builtin_bswap16(static_cast<u16>(v)));
+            } else if constexpr (sizeof(T) == 4) {
+                return static_cast<T>(__builtin_bswap32(static_cast<u32>(v)));
+            } else if constexpr (sizeof(T) == 8) {
+                return static_cast<T>(__builtin_bswap64(static_cast<u64>(v)));
+            }
+        }
+#endif
+
+        T out;
+        for (std::size_t i = 0; i < sizeof(T) >> 1; i++) {
+            std::size_t lower = i * 8;
+            std::size_t upper = (sizeof(T) * 8 - 8) - lower;
+            std::size_t shift = upper - lower;
+
+            out |= T((v & (T(0xFF) << upper)) >> shift) | T((v & (T(0xFF) << lower)) << shift);
+        }
+
+        if (sizeof(T) & 1) {
+            out = out | (v & (T(0xFF) << ((sizeof(T) >> 1) * 8)));
+        }
+
+        return out;
+    }
 }
 
-static inline u16 ByteSwapU16(u16 val)
-{
-    return ((val & 0xFF) << 8) | ((val & 0xFF00) >> 8);
+template <class T, std::endian Endian = std::endian::native>
+std::type_identity_t<T> ImmRead(
+    std::size_t address, std::size_t offset = 0
+) noexcept {
+    return SwapTo<Endian>(*reinterpret_cast<const T*>(address + offset));
 }
 
-static inline u32 _ReadU8(u32 address)
-{
-    return *(volatile u8*) address;
+template <class T, std::endian Endian = std::endian::native>
+std::type_identity_t<T> ImmRead(
+    const auto* ptr, std::size_t offset = 0
+) {
+    return ImmRead<T, Endian>(reinterpret_cast<std::size_t>(static_cast<const void*>(ptr)), offset);
 }
 
-static inline u32 _ReadU16(u32 address)
-{
-    return *(volatile u16*) address;
+template <class T, std::endian Endian = std::endian::native>
+void ImmWrite(
+    std::size_t address, const std::type_identity_t<T>& value
+) noexcept {
+    *reinterpret_cast<T*>(address) = SwapTo<Endian>(value);
 }
 
-static inline u32 _ReadU32(u32 address)
-{
-    return *(volatile u32*) address;
+template <class T, std::endian Endian = std::endian::native>
+void ImmWrite(
+    std::size_t address, std::size_t offset, const std::type_identity_t<T>& value
+) noexcept {
+    *reinterpret_cast<T*>(address + offset) = SwapTo<Endian>(value);
 }
 
-static inline void _WriteU8(u32 address, u8 value)
-{
-    *(volatile u8*) address = value;
+template <class T, std::endian Endian = std::endian::native>
+void ImmWrite(
+    const auto* ptr, const std::type_identity_t<T>& value
+) {
+    return ImmWrite<T, Endian>(reinterpret_cast<std::size_t>(static_cast<const void*>(ptr)), value);
 }
 
-static inline void _WriteU16(u32 address, u16 value)
-{
-    *(volatile u16*) address = value;
+template <class T, std::endian Endian = std::endian::native>
+void ImmWrite(
+    const auto* ptr, std::size_t offset, const std::type_identity_t<T>& value
+) {
+    return ImmWrite<T, Endian>(
+        reinterpret_cast<std::size_t>(static_cast<const void*>(ptr)) + offset, value
+    );
 }
 
-static inline void _WriteU32(u32 address, u32 value)
-{
-    *(volatile u32*) address = value;
+template <class T, std::endian Endian = std::endian::native>
+auto ImmReadMisaligned(
+    const auto& ptr, std::size_t offset = 0
+) noexcept -> decltype(ImmRead<T, Endian>(ptr, offset)) {
+#if defined(__POWERPC__)
+    return ImmRead<T, Endian>(ptr, offset);
+#else
+    T         value = 0;
+    const u8* p     = reinterpret_cast<const u8*>(ptr) + offset;
+    for (std::size_t i = 0; i < sizeof(T); i++) {
+        if constexpr (Endian == std::endian::big) {
+            value = (value << 8) | p[i];
+        } else {
+            value |= (T) p[i] << (i * 8);
+        }
+    }
+    return value;
+#endif
 }
 
-static inline void _MaskU8(u32 address, u8 clear, u8 set)
-{
-    *(volatile u8*) address = ((*(volatile u8*) address) & ~clear) | set;
+auto ReadU8(
+    const auto& ptr
+) {
+    return ImmRead<u8>(ptr);
 }
 
-static inline void _MaskU16(u32 address, u16 clear, u16 set)
-{
-    *(volatile u16*) address = ((*(volatile u16*) address) & ~clear) | set;
+auto ReadU16(
+    const auto& ptr
+) {
+    return ImmRead<u16>(ptr);
 }
 
-static inline void _MaskU32(u32 address, u32 clear, u32 set)
-{
-    *(volatile u32*) address = ((*(volatile u32*) address) & ~clear) | set;
+auto ReadU32(
+    const auto& ptr
+) {
+    return ImmRead<u32>(ptr);
 }
 
-#define WriteU8(_ADDRESS, _VALUE) /*                                        */ \
-    _WriteU8((u32) (_ADDRESS), (u8) (_VALUE))
+auto ReadU64(
+    const auto& ptr
+) {
+    return ImmRead<u64>(ptr);
+}
 
-#define WriteU16(_ADDRESS, _VALUE) /*                                       */ \
-    _WriteU16((u32) (_ADDRESS), (u16) (_VALUE))
+void WriteU8(
+    const auto& ptr, u8 value
+) {
+    ImmWrite<u8>(ptr, value);
+}
 
-#define WriteU32(_ADDRESS, _VALUE) /*                                       */ \
-    _WriteU32((u32) (_ADDRESS), (u32) (_VALUE))
+void WriteU16(
+    const auto& ptr, u16 value
+) {
+    ImmWrite<u16>(ptr, value);
+}
 
-#define ReadU8(_ADDRESS) /*                                                 */ \
-    _ReadU8((u32) (_ADDRESS))
+void WriteU32(
+    const auto& ptr, u32 value
+) {
+    ImmWrite<u32>(ptr, value);
+}
 
-#define ReadU16(_ADDRESS) /*                                                */ \
-    _ReadU16((u32) (_ADDRESS))
+void WriteU64(
+    const auto& ptr, u64 value
+) {
+    ImmWrite<u64>(ptr, value);
+}
 
-#define ReadU32(_ADDRESS) /*                                                */ \
-    _ReadU32((u32) (_ADDRESS))
+void MaskU8(
+    const auto& ptr, u8 clear, u8 set
+) {
+    ImmWrite<u8>(ptr, (ImmRead<u8>(ptr) & ~clear) | set);
+}
 
-#define MaskU8(_ADDRESS, _CLEAR, _SET) /*                                   */ \
-    _MaskU8((u8) (_ADDRESS), (u8) (_CLEAR), (u8) (_SET))
+void MaskU16(
+    const auto& ptr, u16 clear, u16 set
+) {
+    ImmWrite<u16>(ptr, (ImmRead<u16>(ptr) & ~clear) | set);
+}
 
-#define MaskU16(_ADDRESS, _CLEAR, _SET) /*                                  */ \
-    _MaskU16((u32) (_ADDRESS), (u16) (_CLEAR), (u16) (_SET))
+void MaskU32(
+    const auto& ptr, u32 clear, u32 set
+) {
+    ImmWrite<u32>(ptr, (ImmRead<u32>(ptr) & ~clear) | set);
+}
 
-#define MaskU32(_ADDRESS, _CLEAR, _SET) /*                                  */ \
-    _MaskU32((u32) (_ADDRESS), (u32) (_CLEAR), (u32) (_SET))
-
-#define ReadU16LE(_ADDRESS) /*                                              */ \
-    ByteSwapU16(_ReadU16((u32) (_ADDRESS)))
-
-#define ReadU32LE(_ADDRESS) /*                                              */ \
-    ByteSwapU32(_ReadU32((u32) (_ADDRESS)))
-
-#define WriteU16LE(_ADDRESS, _VALUE) /*                                     */ \
-    _WriteU16((u32) (_ADDRESS), ByteSwapU16((u16) (_VALUE)))
-
-#define WriteU32LE(_ADDRESS, _VALUE) /*                                     */ \
-    _WriteU32((u32) (_ADDRESS), ByteSwapU32((u32) (_VALUE)))
-
-// libogc doesn't have this for some reason?
+void MaskU64(
+    const auto& ptr, u64 clear, u64 set
+) {
+    ImmWrite<u64>(ptr, (ImmRead<u64>(ptr) & ~clear) | set);
+}

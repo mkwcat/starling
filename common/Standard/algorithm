@@ -1,0 +1,178 @@
+#pragma once
+
+#include <iterator>
+#include <utility>
+
+namespace std {
+
+template <class T>
+constexpr const T& min(
+    const T& l, const T& r
+) {
+    return (r < l) ? r : l;
+}
+
+template <class T>
+constexpr const T& max(
+    const T& l, const T& r
+) {
+    return (l < r) ? r : l;
+}
+
+template <class T>
+constexpr const T& clamp(
+    const T& v, const T& lo, const T& hi
+) {
+    return (v < lo) ? lo : (hi < v) ? hi : v;
+}
+
+template <class T, class Compare>
+constexpr const T& clamp(
+    const T& v, const T& lo, const T& hi, Compare comp
+) {
+    return comp(v, lo) ? lo : comp(hi, v) ? hi : v;
+}
+
+template <class Iterator, class Compare>
+constexpr void sort(
+    Iterator begin, Iterator end, Compare comp
+) {
+    auto partition = [](Iterator begin, Iterator end, Compare comp) {
+        auto pivot       = *end;
+        auto sortedIndex = begin;
+
+        for (auto i = begin; i < end; ++i) {
+            if (comp(*i, pivot)) {
+                swap(*sortedIndex++, *i);
+            }
+        }
+
+        swap(*sortedIndex, *end);
+        return sortedIndex;
+    };
+
+    if (begin >= end) {
+        return;
+    }
+
+    auto pivot = partition(begin, end - 1, comp);
+
+    sort(begin, pivot, comp);
+    sort(pivot + 1, end, comp);
+}
+
+template <class Iterator>
+constexpr void sort(
+    Iterator begin, Iterator end
+) {
+    sort(begin, end, [](auto l, auto r) {
+        return l < r;
+    });
+}
+
+template <class InputIt, class T>
+constexpr std::ptrdiff_t count(
+    InputIt first, InputIt last, const T& value
+) {
+    std::ptrdiff_t count = 0;
+    for (; first != last; first++) {
+        if (*first == value) {
+            count++;
+        }
+    }
+    return count;
+}
+
+template <class InputIt1, class InputIt2>
+constexpr bool equal(
+    InputIt1 first1, InputIt1 last1, InputIt2 first2
+) {
+    for (; first1 != last1; first1++, first2++) {
+        if (!(*first1 == *first2)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+template <class InputIt, class T>
+constexpr InputIt find(
+    InputIt first, InputIt last, const T& value
+) {
+    for (; first != last; first++) {
+        if (*first == value) {
+            return first;
+        }
+    }
+    return last;
+}
+
+template <class InputIt, class UnaryPred>
+constexpr InputIt find_if(
+    InputIt first, InputIt last, UnaryPred p
+) {
+    for (; first != last; first++) {
+        if (p(*first)) {
+            return first;
+        }
+    }
+
+    return last;
+}
+
+template <class ForwardIt, class T>
+void fill(
+    ForwardIt first, ForwardIt last, const T& value
+) {
+    for (; first != last; first++) {
+        *first = value;
+    }
+}
+
+template <class InputIt, class OutputIt>
+constexpr OutputIt copy(
+    InputIt first, InputIt last, OutputIt d_first
+) {
+    for (; first != last; first++, d_first++) {
+        *d_first = *first;
+    }
+    return d_first;
+}
+
+template <class ForwardIt, class T, class Compare>
+ForwardIt lower_bound(
+    ForwardIt first, ForwardIt last, const T& value, Compare comp
+) {
+    while (first != last) {
+        auto mid = first + (last - first) / 2;
+        if (comp(*mid, value)) {
+            first = mid + 1;
+        } else {
+            last = mid;
+        }
+    }
+    return first;
+}
+
+template <class InputIt, class OutputIt, class UnaryOp>
+constexpr OutputIt transform(
+    InputIt first1, InputIt last1, OutputIt d_first, UnaryOp unary_op
+) {
+    for (; first1 != last1; d_first++, first1++) {
+        *d_first = unary_op(*first1);
+    }
+    return d_first;
+}
+
+template <class InputIt1, class InputIt2, class OutputIt, class BinaryOp>
+constexpr OutputIt transform(
+    InputIt1 first1, InputIt1 last1, InputIt2 first2, OutputIt d_first, BinaryOp binary_op
+) {
+    for (; first1 != last1; d_first++, first1++, first2++) {
+        *d_first = binary_op(*first1, *first2);
+    }
+
+    return d_first;
+}
+
+} // namespace std

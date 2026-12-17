@@ -1,4 +1,5 @@
 #include "Apploader.hpp"
+
 #include "DI_IPC.hpp"
 #include <AddressMap.h>
 #include <CPUCache.hpp>
@@ -6,8 +7,8 @@
 #include <DOL.hpp>
 #include <LoMem.hpp>
 #include <Log.hpp>
+#include <Vendor/magic_enum.hpp>
 #include <cstring>
-#include <magic_enum.hpp>
 #include <optional>
 
 struct PartitionGroup {
@@ -17,8 +18,7 @@ struct PartitionGroup {
 
 static_assert(sizeof(PartitionGroup) == 0x8);
 
-namespace PartitionType
-{
+namespace PartitionType {
 enum {
     Data = 0,
 };
@@ -41,13 +41,11 @@ struct PartitionOffsets {
 
 extern "C" void RunDOL(DOL* dol);
 
-namespace Channel
-{
+namespace Channel {
 extern void ShutdownForApploader();
 }
 
-static void ShutdownOS()
-{
+static void ShutdownOS() {
     Channel::ShutdownForApploader();
 
     for (s32 i = 0; i < 32; i++) {
@@ -55,13 +53,12 @@ static void ShutdownOS()
     }
 }
 
-void Apploader::Load()
-{
-    DI::IPC di("/dev/di");
+void Apploader::Load() {
+    DI::IPC     di("/dev/di");
 
     DI::DiskID* diskID = reinterpret_cast<DI::DiskID*>(0x80000000);
 
-    auto retDi = di.ReadDiskID(diskID);
+    auto        retDi = di.ReadDiskID(diskID);
     if (retDi == DI::DIError::DRIVE) {
         // The drive probably hasn't been spun up yet
         retDi = di.Reset(true);
@@ -72,8 +69,7 @@ void Apploader::Load()
 
     if (retDi != DI::DIError::OK) {
         PRINT(
-            BS2, ERROR, "Failed to init DI: 0x%X (%s)", retDi,
-            magic_enum::enum_name(retDi).data()
+            BS2, ERROR, "Failed to init DI: 0x%X (%s)", retDi, magic_enum::enum_name(retDi).data()
         );
         return;
     }
@@ -93,7 +89,7 @@ void Apploader::Load()
 
     for (u32 i = 0; i < 4 && partOffset == 0; i++) {
         u32 partitionCount = groups[i].count;
-        u32 offset = groups[i].shiftedOffset;
+        u32 offset         = groups[i].shiftedOffset;
 
         if (partitionCount == 0 || partitionCount > 4 || offset == 0) {
             continue;
@@ -127,22 +123,20 @@ void Apploader::Load()
     retDi = di.OpenPartition(partOffset, &tmd);
     if (retDi != DI::DIError::OK) {
         PRINT(
-            BS2, ERROR, "Failed to open partition at offset %08X: 0x%X (%s)",
-            partOffset, retDi, magic_enum::enum_name(retDi).data()
+            BS2, ERROR, "Failed to open partition at offset %08X: 0x%X (%s)", partOffset, retDi,
+            magic_enum::enum_name(retDi).data()
         );
         return;
     }
 
-    PRINT(
-        BS2, INFO, "Successfully opened partition at offset %08X", partOffset
-    );
+    PRINT(BS2, INFO, "Successfully opened partition at offset %08X", partOffset);
 
     PartitionOffsets hdrOffsets alignas(32) = {};
-    retDi = di.Read(&hdrOffsets, sizeof(hdrOffsets), 0x420 >> 2);
+    retDi                                   = di.Read(&hdrOffsets, sizeof(hdrOffsets), 0x420 >> 2);
     if (retDi != DI::DIError::OK) {
         PRINT(
-            BS2, ERROR, "Failed to read from %08X: 0x%X (%s)", partOffset,
-            retDi, magic_enum::enum_name(retDi).data()
+            BS2, ERROR, "Failed to read from %08X: 0x%X (%s)", partOffset, retDi,
+            magic_enum::enum_name(retDi).data()
         );
         return;
     }
@@ -165,39 +159,36 @@ void Apploader::Load()
         }
 
         PRINT(
-            BS2, INFO, "DOL section (%02u): %08X, %08X, %08X", i,
-            dol->section[i], dol->sectionAddr[i], dol->sectionSize[i]
+            BS2, INFO, "DOL section (%02u): %08X, %08X, %08X", i, dol->section[i],
+            dol->sectionAddr[i], dol->sectionSize[i]
         );
 
         dol->sectionSize[i] = AlignUp(dol->sectionSize[i], 32);
 
-        if (!IsAligned(dol->section[i], 32) ||
-            !IsAligned(dol->sectionAddr[i], 32) ||
+        if (!IsAligned(dol->section[i], 32) || !IsAligned(dol->sectionAddr[i], 32) ||
             !IsAligned(dol->sectionSize[i], 4)) {
             PRINT(BS2, ERROR, "DOL section (%02u) has bad alignment", i);
             return;
         }
 
         if (!CheckBounds(
-                sizeof(DOL), LOAD_DOL_MAXLEN - sizeof(DOL), dol->section[i],
-                dol->sectionSize[i]
+                sizeof(DOL), LOAD_DOL_MAXLEN - sizeof(DOL), dol->section[i], dol->sectionSize[i]
             ) ||
             !CheckBounds(
-                0x80001800, 0x80900000 - 0x80001800, dol->sectionAddr[i],
-                dol->sectionSize[i]
+                0x80001800, 0x80900000 - 0x80001800, dol->sectionAddr[i], dol->sectionSize[i]
             )) {
             PRINT(BS2, ERROR, "DOL section (%02u) out of bounds", i);
             return;
         }
 
         retDi = di.Read(
-            reinterpret_cast<void*>(LOAD_DOL_ADDRESS + dol->section[i]),
-            dol->sectionSize[i], hdrOffsets.dolOffset + (dol->section[i] >> 2)
+            reinterpret_cast<void*>(LOAD_DOL_ADDRESS + dol->section[i]), dol->sectionSize[i],
+            hdrOffsets.dolOffset + (dol->section[i] >> 2)
         );
         if (retDi != DI::DIError::OK) {
             PRINT(
-                BS2, ERROR, "Failed to read DOL section (%u): 0x%X (%s)", i,
-                retDi, magic_enum::enum_name(retDi).data()
+                BS2, ERROR, "Failed to read DOL section (%u): 0x%X (%s)", i, retDi,
+                magic_enum::enum_name(retDi).data()
             );
             return;
         }
@@ -212,46 +203,39 @@ void Apploader::Load()
     }
 
     gLoMem.systemInfo.fstStart = reinterpret_cast<void*>(fstDest);
-    retDi = di.Read(
-        gLoMem.systemInfo.fstStart, AlignUp(fstSize, 32), hdrOffsets.fstOffset
-    );
+    retDi = di.Read(gLoMem.systemInfo.fstStart, AlignUp(fstSize, 32), hdrOffsets.fstOffset);
     if (retDi != DI::DIError::OK) {
         PRINT(
-            BS2, ERROR, "Failed to read FST: 0x%X (%s)", retDi,
-            magic_enum::enum_name(retDi).data()
+            BS2, ERROR, "Failed to read FST: 0x%X (%s)", retDi, magic_enum::enum_name(retDi).data()
         );
         return;
     }
 
     // Read BI2
-    gLoMem.threadInfo.bi2 =
-        reinterpret_cast<LoMem::ThreadInfo::BI2*>(fstDest - 0x2000);
-    retDi = di.Read(gLoMem.threadInfo.bi2, 0x2000, 0x440);
+    gLoMem.threadInfo.bi2 = reinterpret_cast<LoMem::ThreadInfo::BI2*>(fstDest - 0x2000);
+    retDi                 = di.Read(gLoMem.threadInfo.bi2, 0x2000, 0x440);
     if (retDi != DI::DIError::OK) {
         PRINT(
-            BS2, ERROR, "Failed to read BI2: 0x%X (%s)", retDi,
-            magic_enum::enum_name(retDi).data()
+            BS2, ERROR, "Failed to read BI2: 0x%X (%s)", retDi, magic_enum::enum_name(retDi).data()
         );
         return;
     }
 
     if (gLoMem.threadInfo.bi2->dualLayerValue == 0x7ED40000) {
-        gLoMem.osGlobals.dualLayerValue =
-            LoMem::OSGlobals::DualLayerValue::DualLayer;
+        gLoMem.osGlobals.dualLayerValue = LoMem::OSGlobals::DualLayerValue::DualLayer;
     } else {
-        gLoMem.osGlobals.dualLayerValue =
-            LoMem::OSGlobals::DualLayerValue::SingleLayer;
+        gLoMem.osGlobals.dualLayerValue = LoMem::OSGlobals::DualLayerValue::SingleLayer;
     }
 
-    gLoMem.osGlobals.mem1ArenaEnd = fstDest;
+    gLoMem.osGlobals.mem1ArenaEnd    = fstDest;
     gLoMem.osGlobals.mem2UsableStart = 0x90000800;
 
     ShutdownOS();
 
     gLoMem.threadInfo.debugMonitorAddress = 0x81800000;
     gLoMem.threadInfo.simulatedMemorySize = 0x01800000;
-    gLoMem.threadInfo.busSpeed = 0x0E7BE2C0;
-    gLoMem.threadInfo.cpuSpeed = 0x2B73A840;
+    gLoMem.threadInfo.busSpeed            = 0x0E7BE2C0;
+    gLoMem.threadInfo.cpuSpeed            = 0x2B73A840;
 
     gLoMem.osGlobals.iosVersion = gLoMem.osGlobals.iosMinimumVersion;
     std::memcpy(gLoMem.osGlobals.gameCode, gLoMem.diskId.gameCode, 4);

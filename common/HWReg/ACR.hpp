@@ -1,5 +1,5 @@
 // ACR.hpp - Wii Hardware I/O
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0-only
 

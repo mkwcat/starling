@@ -1,5 +1,5 @@
 // Loader.cpp - IOS module loader
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0-only
 
@@ -20,7 +20,7 @@
 
 #  include <Log.hpp>
 
-#  define LOADER_PRINT(...) PRINT(IOS_Loader, __VA_ARGS__)
+#  define LOADER_PRINT(...)  PRINT(IOS_Loader, __VA_ARGS__)
 #  define LOADER_ASSERT(...) assert(__VA_ARGS__)
 
 #else
@@ -31,8 +31,7 @@
 
 #endif
 
-namespace Loader
-{
+namespace Loader {
 
 #define DEVICE_NAME "/dev/starling/loader"
 
@@ -44,8 +43,9 @@ ASM_ARM_FUNCTION( //
     // clang-format on
 );
 
-void LoaderAssertFail([[maybe_unused]] int line)
-{
+void LoaderAssertFail(
+    [[maybe_unused]] int line
+) {
     Console::Print("ERROR!\n");
 
     if (IOS_GetThreadId() != 0) {
@@ -58,18 +58,19 @@ void LoaderAssertFail([[maybe_unused]] int line)
     }
 }
 
-static s32 s_fileRMQueue = -1;
-static bool s_isOpened = false;
+static s32  s_fileRMQueue = -1;
+static bool s_isOpened    = false;
 
 // Memory file information.
 static u8* s_fileAddr = nullptr;
 static u32 s_fileSize = 0;
-static u32 s_filePos = 0;
+static u32 s_filePos  = 0;
 
-static s32 ReqOpen(const char* path, u32 mode)
-{
+static s32 ReqOpen(
+    const char* path, u32 mode
+) {
     // Check the full path (/dev/sao_loader* would be caught here).
-    if (strcmp(path, DEVICE_NAME) != 0) {
+    if (std::strcmp(path, DEVICE_NAME) != 0) {
         return IOS::IOSError::NOT_FOUND;
     }
 
@@ -88,23 +89,25 @@ static s32 ReqOpen(const char* path, u32 mode)
     return 0;
 }
 
-static s32 ReqClose(s32 fd)
-{
+static s32 ReqClose(
+    s32 fd
+) {
     LOADER_ASSERT(fd == 0);
 
     s_isOpened = false;
     return IOS::IOSError::OK;
 }
 
-static s32 ReqRead(s32 fd, void* data, u32 len)
-{
+static s32 ReqRead(
+    s32 fd, void* data, u32 len
+) {
     LOADER_ASSERT(fd == 0);
 
     // Check if the size overflows.
     if (s_filePos + len > s_fileSize) {
         LOADER_PRINT(
-            ERROR, "Read off the end of the file (size: 0x%X, read: 0x%X)",
-            s_fileSize, s_filePos + len
+            ERROR, "Read off the end of the file (size: 0x%X, read: 0x%X)", s_fileSize,
+            s_filePos + len
         );
         return ISFS::ISFSError::INVALID;
     }
@@ -113,24 +116,25 @@ static s32 ReqRead(s32 fd, void* data, u32 len)
     LOADER_PRINT(INFO, "Enter memcpy");
 
     // Read from the memory file.
-    memcpy(data, s_fileAddr + s_filePos, len);
+    std::memcpy(data, s_fileAddr + s_filePos, len);
     s_filePos += len;
     LOADER_PRINT(INFO, "Exit memcpy");
 
     return len;
 }
 
-static s32
-ReqWrite(s32 fd, [[maybe_unused]] const void* data, [[maybe_unused]] u32 len)
-{
+static s32 ReqWrite(
+    s32 fd, [[maybe_unused]] const void* data, [[maybe_unused]] u32 len
+) {
     LOADER_ASSERT(fd == 0);
 
     // We don't allow this!
     return ISFS::ISFSError::ACCESS_DENIED;
 }
 
-static s32 ReqSeek(s32 fd, s32 where, s32 whence)
-{
+static s32 ReqSeek(
+    s32 fd, s32 where, s32 whence
+) {
     LOADER_ASSERT(fd == 0);
 
     switch (whence) {
@@ -156,10 +160,9 @@ static s32 ReqSeek(s32 fd, s32 where, s32 whence)
 }
 
 static s32 ReqIoctl(
-    s32 fd, u32 cmd, [[maybe_unused]] const void* in,
-    [[maybe_unused]] u32 in_len, void* io, u32 io_len
-)
-{
+    s32 fd, u32 cmd, [[maybe_unused]] const void* in, [[maybe_unused]] u32 in_len, void* io,
+    u32 io_len
+) {
     LOADER_ASSERT(fd == 0);
 
     if (cmd != static_cast<s32>(ISFS::ISFSIoctl::GET_FILE_STATS)) {
@@ -177,23 +180,19 @@ static s32 ReqIoctl(
     // In case the output buffer is not aligned (somehow), memcpy into it.
     IOS::File::Stats stats;
     stats.size = s_fileSize;
-    stats.pos = s_filePos;
-    LOADER_PRINT(
-        INFO, "ISFS_GetFileStats: size: 0x%08X, pos: 0x%08X", stats.size,
-        stats.pos
-    );
-    memcpy(io, &stats, sizeof(stats));
+    stats.pos  = s_filePos;
+    LOADER_PRINT(INFO, "ISFS_GetFileStats: size: 0x%08X, pos: 0x%08X", stats.size, stats.pos);
+    std::memcpy(io, &stats, sizeof(stats));
 
     return IOS::IOSError::OK;
 }
 
-static s32 HandleRequest(IOSRequest* req)
-{
+static s32 HandleRequest(
+    IOSRequest* req
+) {
     switch (req->cmd) {
     case IOS_CMD_OPEN:
-        LOADER_PRINT(
-            INFO, "IOS_Open(\"%s\", 0x%X)", req->open.path, req->open.mode
-        );
+        LOADER_PRINT(INFO, "IOS_Open(\"%s\", 0x%X)", req->open.path, req->open.mode);
         return ReqOpen(req->open.path, req->open.mode);
 
     case IOS_CMD_CLOSE:
@@ -201,35 +200,25 @@ static s32 HandleRequest(IOSRequest* req)
         return ReqClose(req->fd);
 
     case IOS_CMD_READ:
-        LOADER_PRINT(
-            INFO, "IOS_Read(%d, 0x%08X, 0x%X)", req->fd, req->read.data,
-            req->read.len
-        );
+        LOADER_PRINT(INFO, "IOS_Read(%d, 0x%08X, 0x%X)", req->fd, req->read.data, req->read.len);
         return ReqRead(req->fd, req->read.data, req->read.len);
 
     case IOS_CMD_WRITE:
-        LOADER_PRINT(
-            INFO, "IOS_Read(%d, 0x%08X, 0x%X)", req->fd, req->write.data,
-            req->write.len
-        );
+        LOADER_PRINT(INFO, "IOS_Read(%d, 0x%08X, 0x%X)", req->fd, req->write.data, req->write.len);
         return ReqWrite(req->fd, req->write.data, req->write.len);
 
     case IOS_CMD_SEEK:
-        LOADER_PRINT(
-            INFO, "IOS_Seek(%d, %d, %d)", req->fd, req->seek.where,
-            req->seek.whence
-        );
+        LOADER_PRINT(INFO, "IOS_Seek(%d, %d, %d)", req->fd, req->seek.where, req->seek.whence);
         return ReqSeek(req->fd, req->seek.where, req->seek.whence);
 
     case IOS_CMD_IOCTL:
         LOADER_PRINT(
-            INFO, "IOS_Ioctl(%d, %d, 0x%08X, 0x%X, 0x%08X, 0x%X)", req->fd,
-            req->ioctl.cmd, req->ioctl.in, req->ioctl.in_len, req->ioctl.out,
-            req->ioctl.out_len
+            INFO, "IOS_Ioctl(%d, %d, 0x%08X, 0x%X, 0x%08X, 0x%X)", req->fd, req->ioctl.cmd,
+            req->ioctl.in, req->ioctl.in_len, req->ioctl.out, req->ioctl.out_len
         );
         return ReqIoctl(
-            req->fd, req->ioctl.cmd, req->ioctl.in, req->ioctl.in_len,
-            req->ioctl.out, req->ioctl.out_len
+            req->fd, req->ioctl.cmd, req->ioctl.in, req->ioctl.in_len, req->ioctl.out,
+            req->ioctl.out_len
         );
 
     default:
@@ -238,8 +227,9 @@ static s32 HandleRequest(IOSRequest* req)
     }
 }
 
-static s32 FileRMThreadEntry([[maybe_unused]] void* arg)
-{
+static s32 FileRMThreadEntry(
+    [[maybe_unused]] void* arg
+) {
     LOADER_PRINT(INFO, "File RM thread entry");
 
     s_fileAddr = (u8*) (ReadU32(IOS_FILE_INFO_ADDRESS) & ~0xC0000000);
@@ -253,8 +243,7 @@ static s32 FileRMThreadEntry([[maybe_unused]] void* arg)
 
     while (true) {
         IOSRequest* req;
-        s32 ret =
-            IOS_ReceiveMessage(s_fileRMQueue, reinterpret_cast<u32*>(&req), 0);
+        s32         ret = IOS_ReceiveMessage(s_fileRMQueue, reinterpret_cast<u32*>(&req), 0);
         LOADER_ASSERT(ret == IOS::IOSError::OK);
 
         // Error to reply to the request with.
@@ -266,16 +255,18 @@ static s32 FileRMThreadEntry([[maybe_unused]] void* arg)
 
         // First request should always be IOS_Open, so this will always be true
         // if the file is opened.
-        if (!s_isOpened)
+        if (!s_isOpened) {
             break;
+        }
     }
 
     LOADER_PRINT(INFO, "File RM thread exit");
     return 0;
 }
 
-static s32 LoaderThreadEntry([[maybe_unused]] void* arg)
-{
+static s32 LoaderThreadEntry(
+    [[maybe_unused]] void* arg
+) {
     LOADER_PRINT(INFO, "Loader thread entry");
 
     Console::Print("I[IOS_Loader] Launching IOS Module... ");
@@ -321,10 +312,11 @@ static s32 LoaderThreadEntry([[maybe_unused]] void* arg)
 
 extern "C" {
 
-ATTRIBUTE_SECTION(.start)
+ATTRIBUTE_SECTION(
+        .start
+)
 
-void LoaderEntry()
-{
+void LoaderEntry() {
     // Give the PPC full bus access. (0x80000DFE)
     HWRegSetFlag(
         ACR::BUSPROT::PPCKERN, ACR::BUSPROT::PPCAHMEN, ACR::BUSPROT::PPCSREN,
@@ -353,7 +345,7 @@ void LoaderEntry()
     s32 thread = IOS_CreateThread(
         LoaderThreadEntry, nullptr, reinterpret_cast<u32*>(stackTop),
         0x400, // 1 KB stack
-        127, // Max priority
+        127,   // Max priority
         true
     );
     LOADER_ASSERT(thread >= 0);

@@ -1,0 +1,138 @@
+#pragma once
+
+namespace std {
+using size_t = __SIZE_TYPE__;
+
+using div_t = struct {};
+
+using ldiv_t = struct {};
+
+using lldiv_t = struct {};
+} // namespace std
+
+#define NULL         nullptr
+#define EXIT_FAILURE 1
+#define EXIT_SUCCESS 0
+#define RAND_MAX     __INT_MAX__
+#define MB_CUR_MAX   4
+
+namespace std {
+
+namespace __ {
+using atexit_handler = void();
+using compare_pred   = int(const void*, const void*);
+} // namespace __
+
+// start and termination
+[[noreturn]] void abort() noexcept;
+int atexit(std::__::atexit_handler* func) noexcept        = delete;
+int at_quick_exit(std::__::atexit_handler* func) noexcept = delete;
+[[noreturn]] void exit(int status)                        = delete;
+[[noreturn]] void _Exit(int status) noexcept              = delete;
+[[noreturn]] void quick_exit(int status) noexcept         = delete;
+
+char* getenv(const char* name) = delete;
+int system(const char* string) = delete;
+
+// C library memory allocation
+void* aligned_alloc(std::size_t alignment, std::size_t size)                = delete;
+void* calloc(std::size_t nmemb, std::size_t size)                           = delete;
+void free(void* ptr)                                                        = delete;
+void free_sized(void* ptr, std::size_t size)                                = delete;
+void free_aligned_sized(void* ptr, std::size_t alignment, std::size_t size) = delete;
+void* malloc(std::size_t size)                                              = delete;
+void* realloc(void* ptr, std::size_t size)                                  = delete;
+std::size_t memalignment(const void* p)                                     = delete;
+
+double atof(const char* nptr);
+int atoi(const char* nptr);
+long atol(const char* nptr);
+long long atoll(const char* nptr);
+double strtod(const char* nptr, char** endptr)                           = delete;
+int strfromd(char* s, std::size_t n, const char* format, double fp)      = delete;
+int strfromf(char* s, std::size_t n, const char* format, float fp)       = delete;
+int strfroml(char* s, std::size_t n, const char* format, long double fp) = delete;
+float strtof(const char* nptr, char** endptr)                            = delete;
+long double strtold(const char* nptr, char** endptr)                     = delete;
+long strtol(const char* nptr, char** endptr, int base);
+long long strtoll(const char* nptr, char** endptr, int base);
+unsigned long strtoul(const char* nptr, char** endptr, int base);
+unsigned long long strtoull(const char* nptr, char** endptr, int base);
+
+// multibyte / wide string and character conversion functions
+int mblen(const char* s, std::size_t n);
+int mbtowc(wchar_t* pwc, const char* s, std::size_t n);
+int wctomb(char* s, wchar_t wchar);
+std::size_t mbstowcs(wchar_t* pwcs, const char* s, std::size_t n);
+std::size_t wcstombs(char* s, const wchar_t* pwcs, std::size_t n);
+
+// C standard library algorithms
+void* bsearch(
+    const void* key, void* base, std::size_t nmemb, std::size_t size, std::__::compare_pred* compar
+) = delete;
+const void* bsearch(
+    const void* key, const void* base, std::size_t nmemb, std::size_t size,
+    std::__::compare_pred* compar
+)                                                                                          = delete;
+void qsort(void* base, std::size_t nmemb, std::size_t size, std::__::compare_pred* compar) = delete;
+
+// low-quality random number generation
+int rand()                    = delete;
+void srand(unsigned int seed) = delete;
+
+// absolute values
+constexpr int abs(
+    int j
+) {
+    return __builtin_abs(j);
+}
+
+constexpr long abs(
+    long j
+) {
+    return __builtin_labs(j);
+}
+
+constexpr long long abs(
+    long long j
+) {
+    return __builtin_llabs(j);
+}
+
+constexpr float abs(
+    float j
+) {
+    return __builtin_fabsf(j);
+}
+
+constexpr double abs(
+    double j
+) {
+    return __builtin_fabs(j);
+}
+
+constexpr long double abs(
+    long double j
+) {
+    return __builtin_fabsl(j);
+}
+
+constexpr long labs(
+    long j
+) {
+    return __builtin_labs(j);
+}
+
+constexpr long long llabs(
+    long long j
+) {
+    return __builtin_llabs(j);
+}
+
+constexpr std::div_t div(int numer, int denom)                 = delete;
+constexpr std::ldiv_t div(long numer, long denom)              = delete;
+constexpr std::lldiv_t div(long long numer, long long denom)   = delete;
+constexpr std::ldiv_t ldiv(long numer, long denom)             = delete;
+constexpr std::lldiv_t lldiv(long long numer, long long denom) = delete;
+
+} // namespace std

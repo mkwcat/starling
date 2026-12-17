@@ -1,5 +1,5 @@
 // System.hpp
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0
 

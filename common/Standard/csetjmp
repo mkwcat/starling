@@ -1,0 +1,30 @@
+#pragma once
+
+#define __STDC_VERSION_SETJMP_H__ 202311L
+
+namespace std {
+
+// PowerPC jmp_buf
+using jmp_buf = long long
+    [(0
+      // GPR1
+      + 1
+      // GPR14-31
+      + 18
+      // LR
+      + 1
+      // CR
+      + 1
+      // Pad to 8 bytes
+      + 1
+      // FPR14-31
+      + 18 * 2) /
+     2];
+
+extern "C" [[noreturn]] void longjmp(jmp_buf env, int val);
+
+} // namespace std
+
+extern "C" [[gnu::returns_twice]] int setjmp(std::jmp_buf env);
+
+#define setjmp(env) setjmp(env)

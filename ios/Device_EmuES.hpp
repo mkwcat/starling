@@ -1,5 +1,5 @@
 // Device_EmuES.hpp - Proxy ES RM
-//   Written by Palapeli
+//   Written by mkwcat
 //
 // SPDX-License-Identifier: GPL-2.0-only
 
