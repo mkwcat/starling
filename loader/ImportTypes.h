@@ -1,19 +1,13 @@
 #pragma once
 
-#include <Util.h>
-
-EXTERN_C_START
-
-enum TwmImportType {
+typedef enum TwmImportType {
     TWM_FUNCTION_IMPORT,
     TWM_FUNCTION_REPLACE,
     TWM_DATA_IMPORT,
-};
+} TwmImportType;
 
-typedef struct {
-    unsigned int address;
-    unsigned int stub;
+typedef struct TwmImportEntry {
+    unsigned int  address;
+    int*          stub;
     TwmImportType type;
 } TwmImportEntry;
-
-EXTERN_C_END

@@ -23,13 +23,15 @@ using atexit_handler = void();
 using compare_pred   = int(const void*, const void*);
 } // namespace __
 
+extern "C" {
+
 // start and termination
 [[noreturn]] void abort() noexcept;
 int atexit(std::__::atexit_handler* func) noexcept        = delete;
 int at_quick_exit(std::__::atexit_handler* func) noexcept = delete;
-[[noreturn]] void exit(int status)                        = delete;
-[[noreturn]] void _Exit(int status) noexcept              = delete;
-[[noreturn]] void quick_exit(int status) noexcept         = delete;
+[[noreturn]] void exit(int status);
+[[noreturn]] void _Exit(int status) noexcept      = delete;
+[[noreturn]] void quick_exit(int status) noexcept = delete;
 
 char* getenv(const char* name) = delete;
 int system(const char* string) = delete;
@@ -67,7 +69,7 @@ std::size_t mbstowcs(wchar_t* pwcs, const char* s, std::size_t n);
 std::size_t wcstombs(char* s, const wchar_t* pwcs, std::size_t n);
 
 // C standard library algorithms
-void* bsearch(
+extern "C++" void* bsearch(
     const void* key, void* base, std::size_t nmemb, std::size_t size, std::__::compare_pred* compar
 ) = delete;
 const void* bsearch(
@@ -79,6 +81,8 @@ void qsort(void* base, std::size_t nmemb, std::size_t size, std::__::compare_pre
 // low-quality random number generation
 int rand()                    = delete;
 void srand(unsigned int seed) = delete;
+
+extern "C++" {
 
 // absolute values
 constexpr int abs(
@@ -134,5 +138,8 @@ constexpr std::ldiv_t div(long numer, long denom)              = delete;
 constexpr std::lldiv_t div(long long numer, long long denom)   = delete;
 constexpr std::ldiv_t ldiv(long numer, long denom)             = delete;
 constexpr std::lldiv_t lldiv(long long numer, long long denom) = delete;
+}
+
+} // extern "C"
 
 } // namespace std

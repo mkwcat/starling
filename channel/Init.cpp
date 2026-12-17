@@ -12,14 +12,11 @@
 #include <Log.hpp>
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <utility>
 
-REPLACE(
-    0x80006D60
-) //
-
-int main(
+REPLACE int main(
     [[maybe_unused]] int argc, [[maybe_unused]] char** argv
 ) {
     Heap::Init();
@@ -38,11 +35,9 @@ int main(
 
 extern "C" void __eabi() {}
 
-REPLACE(
-    0x800746F8
-) //
-
-void exit() {
+REPLACE void std::exit(
+    [[maybe_unused]] int status
+) {
     Log::g_useMutex = false;
 
     PRINT(System, INFO, "> Exiting");
@@ -83,16 +78,9 @@ typedef void (*PFN_voidfunc)();
 __attribute__((section(".ctors"))) extern PFN_voidfunc _ctors_start[];
 __attribute__((section(".ctors"))) extern PFN_voidfunc _ctors_end[];
 
-IMPORT(
-    0x800746B0
-) //
-void __init_cpp();
+extern "C" void __init_cpp();
 
-REPLACE(
-    0x80074690
-) //
-
-void __init_user() {
+extern "C" REPLACE void __init_user() {
     g_useRvlIpc = true;
 
     __init_cpp();
@@ -102,26 +90,16 @@ void __init_user() {
     }
 }
 
-IMPORT(
-    0x8006C30C
-) //
-void OSPanic(const char* file, int line, const char* format, ...);
+extern "C" void OSPanic(const char* file, int line, const char* format, ...);
 
 void std::__::stored_assert::abort() const {
     OSPanic(file, line, "%s", expr);
     std::unreachable();
 }
 
-REPLACE(
-    0x8006F834
-) //
+extern "C" REPLACE void ConfigBATs() {}
 
-void ConfigBATs() {}
-
-IMPORT(
-    0x800E66F8
-) //
-void someprintf(const char* str);
+extern "C" REPLACE void someprintf(const char* str);
 
 void VReport(
     const char* source, const char* format, std::va_list args
@@ -156,21 +134,13 @@ void VReport(
     }
 }
 
-REPLACE(
-    0x800E6884
-) //
-
-void RVL_vprintf(
+extern "C" REPLACE void RVL_vprintf(
     const char* format, std::va_list args
 ) {
     VReport("OSReport", format, args);
 }
 
-REPLACE(
-    0x800B2068
-) //
-
-void WUD_DEBUGPrint(
+extern "C" REPLACE void WUD_DEBUGPrint(
     const char* format, ...
 ) {
     (void) format;
@@ -183,11 +153,7 @@ void WUD_DEBUGPrint(
 #endif
 }
 
-REPLACE(
-    0x80097F3C
-) //
-
-s32 ESP_GetTitleId(
+extern "C" REPLACE s32 ESP_GetTitleId(
     [[maybe_unused]] u64* titleID
 ) {
     // Should fail on its own, but just to enforce it
@@ -195,8 +161,4 @@ s32 ESP_GetTitleId(
 }
 
 // Greatly improves init performance by disabling NWC24 code
-REPLACE(
-    0x800739B0
-) //
-
-void __OSInitNet() {}
+extern "C" REPLACE void __OSInitNet() {}

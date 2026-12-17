@@ -5,25 +5,9 @@
 #include <Import_RVL_OS.h>
 #include <Types.h>
 
-IMPORT_DECL(0x80059B00);
-IMPORT_DECL(0x80059B94);
-IMPORT_DECL(0x8005A1CC);
-IMPORT_DECL(0x8005E3A0);
-IMPORT_DECL(0x8005F478);
-IMPORT_DECL(0x8005F4BC);
-IMPORT_DECL(0x80067700);
-IMPORT_DECL(0x8006770C);
-IMPORT_DECL(0x800673A8);
-IMPORT_DECL(0x8006825C);
-IMPORT_DECL(0x8006829C);
-IMPORT_DECL(0x800682F8);
-IMPORT_DECL(0x800683A8);
+namespace nw4r {
 
-namespace nw4r
-{
-
-namespace math
-{
+namespace math {
 
 struct MTX34 {
     float mtx[3][4];
@@ -31,14 +15,14 @@ struct MTX34 {
 
 static_assert(sizeof(MTX34) == 0x30);
 
-IMPORT(0x8005DF58) //
 float Atan2FIdx(float x, float y);
 
 struct VEC2 {
     VEC2() = default;
 
-    VEC2(float x2, float y2)
-    {
+    VEC2(
+        float x2, float y2
+    ) {
         x = x2;
         y = y2;
     }
@@ -58,8 +42,9 @@ static_assert(sizeof(VEC2) == 0x8);
 struct VEC3 {
     VEC3() = default;
 
-    VEC3(float x2, float y2, float z2)
-    {
+    VEC3(
+        float x2, float y2, float z2
+    ) {
         x = x2;
         y = y2;
         z = z2;
@@ -80,8 +65,7 @@ static_assert(sizeof(VEC3) == 0xC);
 
 } // namespace math
 
-namespace ut
-{
+namespace ut {
 
 struct Color {
     union {
@@ -96,11 +80,12 @@ struct Color {
 struct Rect {
     Rect() = default;
 
-    Rect(float left2, float top2, float right2, float bottom2)
-    {
-        left = left2;
-        top = top2;
-        right = right2;
+    Rect(
+        float left2, float top2, float right2, float bottom2
+    ) {
+        left   = left2;
+        top    = top2;
+        right  = right2;
         bottom = bottom2;
     }
 
@@ -116,62 +101,45 @@ struct Rect {
     };
 };
 
-class ArchiveFont
-{
+class ArchiveFont {
     FILL(0x0, 0x1C);
 
 public:
-    IMPORT_ATTR(0x80059B00) //
     ArchiveFont();
 
-    IMPORT_ATTR(0x80059B94) //
     static u32 GetRequireBufferSize(const void* brfnt, const char* param_2);
 
-    IMPORT_ATTR(0x8005A1CC) //
-    void Construct(
-        void* buffer, u32 bufferSize, const void* brfnt, const char* param_4
-    );
+    void Construct(void* buffer, u32 bufferSize, const void* brfnt, const char* param_4);
 };
 
 static_assert(sizeof(ArchiveFont) == 0x1C);
 
 } // namespace ut
 
-namespace lyt
-{
+namespace lyt {
 
-class FontRefLink
-{
+class FontRefLink {
     FILL(0x0, 0x8C);
 
 public:
-    IMPORT_ATTR(0x8006825C) //
     void Set(const char* name, nw4r::ut::ArchiveFont* font);
 };
 
 static_assert(sizeof(FontRefLink) == 0x8C);
 
-class ArcResourceAccessor
-{
+class ArcResourceAccessor {
 public:
-    IMPORT_ATTR(0x8006829C) //
     ArcResourceAccessor();
 
     ~ArcResourceAccessor();
 
-    IMPORT_ATTR(0x800682F8) //
     bool Attach(const void* arc, const char* root);
 
-    IMPORT_ATTR(0x800683A8) //
     void RegistFont(FontRefLink* font);
 
-    virtual void _0()
-    {
-    }
+    virtual void _0() {}
 
-    virtual void _1()
-    {
-    }
+    virtual void _1() {}
 
     virtual void __dt(int type);
 
@@ -186,55 +154,46 @@ constexpr u32 ARC_TYPE_BLYT = 0x626C7974;
 constexpr u32 ARC_TYPE_ANIM = 0x616E696D;
 constexpr u32 ARC_TYPE_MISC = 0x6D697363;
 
-class DrawInfo
-{
+class DrawInfo {
 public:
-    IMPORT_ATTR(0x800673A8) //
     DrawInfo();
 
-    void SetViewMtx(math::MTX34 mtx)
-    {
+    void SetViewMtx(
+        math::MTX34 mtx
+    ) {
         m_viewMtx = mtx;
     }
 
-    void SetViewRect(ut::Rect rect)
-    {
+    void SetViewRect(
+        ut::Rect rect
+    ) {
         m_viewRect = rect;
     }
 
-    virtual void _0()
-    {
-    }
+    virtual void _0() {}
 
-    virtual void _1()
-    {
-    }
+    virtual void _1() {}
 
     virtual void __dt(int type);
 
     math::MTX34 m_viewMtx;
-    ut::Rect m_viewRect;
+    ut::Rect    m_viewRect;
     FILL(0x44, 0x54);
 };
 
 static_assert(sizeof(DrawInfo) == 0x54);
 
-class AnimTransform
-{
+class AnimTransform {
 public:
-    IMPORT_ATTR(0x80067700) //
     u16 GetFrameSize() const;
 
-    IMPORT_ATTR(0x8006770C) //
     bool IsLoopData() const;
 
-    float GetFrame() const
-    {
-        return m_frame;
-    }
+    float GetFrame() const { return m_frame; }
 
-    void SetFrame(float frame)
-    {
+    void SetFrame(
+        float frame
+    ) {
         m_frame = frame;
     }
 
@@ -255,13 +214,9 @@ class Pane
 {
 public:
     // CW compatibility
-    virtual void VT_0x00()
-    {
-    }
+    virtual void VT_0x00() {}
 
-    virtual void VT_0x04()
-    {
-    }
+    virtual void VT_0x04() {}
 
     virtual void __dt(int type);
 
@@ -280,59 +235,46 @@ public:
 
     virtual Pane* FindPaneByName(const char* name, bool recursive = true);
 
-    math::VEC3 GetPosition() const
-    {
-        return m_position;
-    }
+    math::VEC3 GetPosition() const { return m_position; }
 
-    void SetPosition(math::VEC3 pos)
-    {
+    void SetPosition(
+        math::VEC3 pos
+    ) {
         m_position = pos;
     }
 
-    void SetScale(math::VEC2 scale)
-    {
+    void SetScale(
+        math::VEC2 scale
+    ) {
         m_scale = scale;
     }
 
-    Size GetSize() const
-    {
-        return m_size;
-    }
+    Size GetSize() const { return m_size; }
 
-    void SetSize(Size size)
-    {
+    void SetSize(
+        Size size
+    ) {
         m_size = size;
     }
 
-    u8 GetBasePositionH() const
-    {
-        return m_basePosition % 3;
-    }
+    u8 GetBasePositionH() const { return m_basePosition % 3; }
 
-    u8 GetBasePositionV() const
-    {
-        return m_basePosition / 3;
-    }
+    u8 GetBasePositionV() const { return m_basePosition / 3; }
 
-    const math::MTX34 GetGlobalMtx() const
-    {
-        return m_globalMtx;
-    }
+    const math::MTX34 GetGlobalMtx() const { return m_globalMtx; }
 
-    IMPORT_ATTR(0x8005E3A0) //
     ut::Rect GetPaneRect(const DrawInfo& drawInfo) const;
 
 protected:
     FILL(0x4, 0x2C);
 
-    math::VEC3 m_position;
-    math::VEC3 m_rotation;
-    math::VEC2 m_scale;
-    Size m_size;
+    math::VEC3      m_position;
+    math::VEC3      m_rotation;
+    math::VEC2      m_scale;
+    Size            m_size;
 
-    math::MTX34 m_mtx;
-    math::MTX34 m_globalMtx;
+    math::MTX34     m_mtx;
+    math::MTX34     m_globalMtx;
 
     /* 0xB4 */ char m_name[17];
 
@@ -343,18 +285,17 @@ protected:
     u8 m_basePosition;
 };
 
-class Layout
-{
+class Layout {
 public:
     Layout(Layout&) = delete;
 
-    IMPORT_ATTR(0x8005F478) //
     Layout();
 
     ~Layout();
 
-    static void SetAllocator(MEMAllocator* allocator)
-    {
+    static void SetAllocator(
+        MEMAllocator* allocator
+    ) {
         if (ImportInfo::IsKorea()) {
             *(MEMAllocator**) 0x8023DA48 = allocator;
         } else {
@@ -363,20 +304,14 @@ public:
     }
 
     // CW compatibility
-    virtual void _0()
-    {
-    }
+    virtual void _0() {}
 
-    virtual void _1()
-    {
-    }
+    virtual void _1() {}
 
-    IMPORT_ATTR(0x8005F4BC) //
     virtual void __dt(int type);
 
     virtual bool Build(const void* brlyt, ArcResourceAccessor* arc);
-    virtual AnimTransform*
-    CreateAnimTransform(const void* brlan, ArcResourceAccessor* arc);
+    virtual AnimTransform* CreateAnimTransform(const void* brlan, ArcResourceAccessor* arc);
     virtual void BindAnimation(AnimTransform* anim);
     virtual void UnbindAnimation(AnimTransform* anim);
     virtual void _7();
@@ -385,10 +320,7 @@ public:
     virtual void Draw(DrawInfo* drawInfo);
     virtual void Animate();
 
-    Pane* GetRootPane() const
-    {
-        return m_rootPane;
-    }
+    Pane* GetRootPane() const { return m_rootPane; }
 
     // More TODO
 
@@ -400,23 +332,26 @@ protected:
 
 static_assert(sizeof(Layout) == 0x20);
 
-extern "C" {
-
 // Extremely disgusting but I can't think of a good way around this
 
-__attribute__((weak)) Layout* _ZN4nw4r3lyt6LayoutD1Ev(Layout* obj)
-{
+[[gnu::error("")]]
+Layout* LayoutDT1(Layout* obj) asm("_ZN4nw4r3lyt6LayoutD1Ev");
+
+[[gnu::error("")]]
+Layout* LayoutDT2(Layout* obj) asm("_ZN4nw4r3lyt6LayoutD2Ev");
+
+[[gnu::weak]] Layout* LayoutDT1(
+    Layout* obj
+) {
     obj->__dt(0);
     return obj;
 }
 
-__attribute__((weak)) Layout* _ZN4nw4r3lyt6LayoutD2Ev(Layout* obj)
-{
+[[gnu::weak]] Layout* LayoutDT2(
+    Layout* obj
+) {
     obj->__dt(1);
     return obj;
-}
-
-//
 }
 
 } // namespace lyt

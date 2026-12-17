@@ -55,11 +55,7 @@ void Heap::FreeMEM2(
     return MEMFreeToExpHeap(s_mem2Heap, block);
 }
 
-REPLACE(
-    0x80009034
-) //
-
-void* operator new(
+REPLACE void* operator new(
     std::size_t size
 ) {
     return MEMAllocFromExpHeapEx(s_mem1Heap, size, 4);
@@ -83,25 +79,21 @@ void* operator new[](
     return MEMAllocFromExpHeapEx(s_mem1Heap, size, u32(align));
 }
 
-REPLACE(
-    0x8000905C
-) //
-
-void operator delete(
+REPLACE void operator delete(
     void* block
-) {
+) noexcept {
     return MEMFreeToExpHeap(s_mem1Heap, block);
 }
 
 void operator delete[](
     void* block
-) {
+) noexcept {
     return MEMFreeToExpHeap(s_mem1Heap, block);
 }
 
 void operator delete(
     void* block, std::size_t size
-) {
+) noexcept {
     (void) size;
 
     return MEMFreeToExpHeap(s_mem1Heap, block);
@@ -109,7 +101,7 @@ void operator delete(
 
 void operator delete[](
     void* block, std::size_t size
-) {
+) noexcept {
     (void) size;
 
     return MEMFreeToExpHeap(s_mem1Heap, block);
@@ -117,7 +109,7 @@ void operator delete[](
 
 void operator delete(
     void* block, std::size_t size, std::align_val_t align
-) {
+) noexcept {
     (void) size;
     (void) align;
 

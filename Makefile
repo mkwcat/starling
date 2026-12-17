@@ -72,6 +72,8 @@ CHANNEL_OFILES   := $(CHANNEL_CPPFILES:.cpp=.cpp.ppc.o) $(CHANNEL_CFILES:.c=.c.p
 		    $(CHANNEL_SFILES:.s=.s.ppc.o)
 CHANNEL_OFILES   := $(addprefix $(BUILD)/, $(CHANNEL_OFILES))
 
+CHANNEL_SYMBOLS  := $(CHANNEL_SOURCES)/Symbols.txt
+
 PPC_LD           := ppc.ld
 
 IOS_PREFIX       := $(DEVKITARM)/bin/arm-none-eabi-
@@ -91,9 +93,12 @@ IOS_LOADER_LD    := ios_loader.ld
 
 ASSETFILES       := $(foreach dir, $(ASSETS), $(wildcard $(dir)/*))
 
+# Tools
+PYTHON           := python
 WUJ5             := tools/wuj5/wuj5.py
 ELF2DOL          := tools/elf2dol.py
 INCBIN           := tools/incbin.S
+POSTPROCESS      := tools/postprocess.py
 
 DEPS             := $(LOADER_OFILES:.o=.d) $(CHANNEL_OFILES:.o=.d) $(IOS_OFILES:.o=.d)
 
@@ -180,11 +185,20 @@ $(BUILD)/%.s.ios.o: %.s
 
 $(TARGET_PPC).dol: $(TARGET_PPC).elf
 	@echo Output: $(notdir $@)
-	@python $(ELF2DOL) $< $@
+	@$(PYTHON) $(ELF2DOL) $< $@
 
-$(TARGET_PPC).elf: $(LOADER_OFILES) $(CHANNEL_OFILES) $(PPC_LD) $(DATA_LOADER).o $(DATA_CHANNEL).o
+$(TARGET_PPC)_nonlink.elf: $(LOADER_OFILES) $(CHANNEL_OFILES) $(DATA_LOADER).o $(DATA_CHANNEL).o
 	@echo Linking: $(notdir $@)
-	@$(PPC_CC) -g -o $@ $(LOADER_OFILES) $(CHANNEL_OFILES) $(DATA_LOADER).o $(DATA_CHANNEL).o -T$(PPC_LD) $(PPC_LDFLAGS) -Wl,-Map,$(TARGET_PPC).map
+	@$(PPC_CC) -g -r -o $@ $(LOADER_OFILES) $(CHANNEL_OFILES) $(DATA_LOADER).o $(DATA_CHANNEL).o
+
+$(TARGET_PPC)_replacements.c: $(POSTPROCESS) $(TARGET_PPC)_nonlink.elf $(CHANNEL_SYMBOLS)
+	@echo Generating: $(notdir $@)
+	@$(PYTHON) $(POSTPROCESS) $(TARGET_PPC)_nonlink.elf $(CHANNEL_SYMBOLS) $(TARGET_PPC)_symbols.txt $@
+
+$(TARGET_PPC).elf: $(POSTPROCESS) $(TARGET_PPC)_nonlink.elf $(TARGET_PPC)_replacements.c
+	@echo Linking: $(notdir $@)
+	@$(PPC_CC) -g -o $@ $(TARGET_PPC)_nonlink.elf -T$(PPC_LD) $(PPC_LDFLAGS) $(CFLAGS) $(PPC_DEFS) $(CHANNEL_INCLUDES) $(TARGET_PPC)_replacements.c
+
 
 # IOS Module
 
@@ -218,7 +232,7 @@ $(DATA_LOADER): $(DATA_LOADER).d/ios_module.elf \
                 $(DATA_LOADER).d/ios_loader.bin
 	@rm -rf $@
 	@echo Packing: $(notdir $@)
-	@python $(WUJ5) encode $(DATA_LOADER).d
+	$(PYTHON) $(WUJ5) encode $(DATA_LOADER).d
 
 $(DATA_LOADER).o: $(DATA_LOADER) $(INCBIN)
 	@echo PPC: $(notdir $(DATA_LOADER).o)
@@ -229,7 +243,7 @@ $(DATA_CHANNEL): $(ASSETFILES)
 	@rm -rf $(DATA_CHANNEL).d/*
 	@echo Packing: $(notdir $@)
 	@cp -r $(foreach dir, $(ASSETS), $(dir)) $(DATA_CHANNEL).d/
-	@python $(WUJ5) encode $(DATA_CHANNEL).d
+	@$(PYTHON) $(WUJ5) encode $(DATA_CHANNEL).d
 
 $(DATA_CHANNEL).o: $(DATA_CHANNEL) $(INCBIN)
 	@echo PPC: $(notdir $(DATA_CHANNEL).o)

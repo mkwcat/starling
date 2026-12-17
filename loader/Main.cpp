@@ -293,7 +293,7 @@ struct HBCArgv {
 extern HBCArgv        HBCArgvData;
 
 extern TwmImportEntry TwmTable;
-extern TwmImportEntry TwmTableEnd;
+extern int            TwmTableSize;
 
 ImportInfo            s_initInfo = {};
 
@@ -383,9 +383,6 @@ void Launch() {
         arguments.Launch();
     }
 
-    while (true) {
-    }
-
     // Not enough arguments to start a game directly
     Console::Print("I[Loader] > Booting into Channel\n");
 
@@ -401,7 +398,7 @@ void Launch() {
     }
     Console::Print("OK\n");
 
-    s32             importCount = std::distance(&TwmTable, &TwmTableEnd);
+    s32             importCount = TwmTableSize;
     TwmImportEntry* importTable = &TwmTable;
 
     for (s32 i = 0; i < importCount; i++) {

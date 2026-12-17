@@ -18,20 +18,15 @@ SECTIONS
 	.stub : {
 		*(.stub*)
 	} : stub = 0
-	
+
 	. = 0x8025C000;
 
 	.text : {
 		*(.text*)
+		*(twm_imports)
 	} : text = 0
 
 	.data : {
-		. = ALIGN(4);
-		TwmTable = .;
-		*(.twm_table*)
-		KEEP (*(.twm_table_strong))
-		TwmTableEnd = .;
-
 		. = ALIGN(4);
 		_ctors_start = .;
 		KEEP( *(.ctors) )

@@ -3,6 +3,8 @@
 #include <Import.h>
 #include <Util.h>
 
+extern "C" {
+
 typedef struct {
     u8 r, g, b, a;
 } GXColor;
@@ -17,39 +19,39 @@ typedef struct {
     u16 viWidth;
     u16 viHeight;
     u32 viXFB;
-    u8 field;
-    u8 aa;
-    u8 sample[12][2];
-    u8 vertFilter[7];
+    u8  field;
+    u8  aa;
+    u8  sample[12][2];
+    u8  vertFilter[7];
 } GXRenderModeObj;
 
 typedef enum {
-    GX_TF_I4 = 0x0,
-    GX_TF_I8 = 0x1,
-    GX_TF_IA4 = 0x2,
-    GX_TF_IA8 = 0x3,
+    GX_TF_I4     = 0x0,
+    GX_TF_I8     = 0x1,
+    GX_TF_IA4    = 0x2,
+    GX_TF_IA8    = 0x3,
     GX_TF_RGB565 = 0x4,
     GX_TF_RGB5A3 = 0x5,
-    GX_TF_RGBA8 = 0x6,
-    GX_TF_CMPR = 0xE,
-    GX_CTF_R4 = 0x20,
-    GX_CTF_RA4 = 0x22,
-    GX_CTF_RA8 = 0x23,
+    GX_TF_RGBA8  = 0x6,
+    GX_TF_CMPR   = 0xE,
+    GX_CTF_R4    = 0x20,
+    GX_CTF_RA4   = 0x22,
+    GX_CTF_RA8   = 0x23,
     GX_CTF_YUVA8 = 0x26,
-    GX_CTF_A8 = 0x27,
-    GX_CTF_R8 = 0x28,
-    GX_CTF_G8 = 0x29,
-    GX_CTF_B8 = 0x2A,
-    GX_CTF_RG8 = 0x2B,
-    GX_CTF_GB8 = 0x2C,
-    GX_TF_Z8 = 0x11,
-    GX_TF_Z16 = 0x13,
-    GX_TF_Z24X8 = 0x16,
-    GX_CTF_Z4 = 0x30,
-    GX_CTF_Z8M = 0x39,
-    GX_CTF_Z8L = 0x3A,
-    GX_CTF_Z16L = 0x3C,
-    GX_TF_A8 = 0x27,
+    GX_CTF_A8    = 0x27,
+    GX_CTF_R8    = 0x28,
+    GX_CTF_G8    = 0x29,
+    GX_CTF_B8    = 0x2A,
+    GX_CTF_RG8   = 0x2B,
+    GX_CTF_GB8   = 0x2C,
+    GX_TF_Z8     = 0x11,
+    GX_TF_Z16    = 0x13,
+    GX_TF_Z24X8  = 0x16,
+    GX_CTF_Z4    = 0x30,
+    GX_CTF_Z8M   = 0x39,
+    GX_CTF_Z8L   = 0x3A,
+    GX_CTF_Z16L  = 0x3C,
+    GX_TF_A8     = 0x27,
 } GXTexFmt;
 
 static_assert(sizeof(GXTexFmt) == 0x4);
@@ -58,7 +60,7 @@ typedef enum {
     GX_ZT_DISABLE,
     GX_ZT_ADD,
     GX_ZT_REPLACE,
-    GX_MAX_ZTEXOP
+    GX_MAX_ZTEXOP,
 } GXZTexOp;
 
 static_assert(sizeof(GXZTexOp) == 4);
@@ -67,7 +69,7 @@ typedef enum {
     GX_CULL_NONE,
     GX_CULL_FRONT,
     GX_CULL_BACK,
-    GX_CULL_ALL
+    GX_CULL_ALL,
 } GXCullMode;
 
 static_assert(sizeof(GXCullMode) == 4);
@@ -112,18 +114,18 @@ typedef enum {
 static_assert(sizeof(GXTevRegID) == 4);
 
 typedef enum {
-    GX_TEV_ADD = 0,
-    GX_TEV_SUB = 1,
-    GX_TEV_COMP_R8_GT = 8,
-    GX_TEV_COMP_R8_EQ = 9,
-    GX_TEV_COMP_GR16_GT = 10,
-    GX_TEV_COMP_GR16_EQ = 11,
+    GX_TEV_ADD           = 0,
+    GX_TEV_SUB           = 1,
+    GX_TEV_COMP_R8_GT    = 8,
+    GX_TEV_COMP_R8_EQ    = 9,
+    GX_TEV_COMP_GR16_GT  = 10,
+    GX_TEV_COMP_GR16_EQ  = 11,
     GX_TEV_COMP_BGR24_GT = 12,
     GX_TEV_COMP_BGR24_EQ = 13,
-    GX_TEV_COMP_RGB8_GT = 14,
-    GX_TEV_COMP_RGB8_EQ = 15,
-    GX_TEV_COMP_A8_GT = GX_TEV_COMP_RGB8_GT,
-    GX_TEV_COMP_A8_EQ = GX_TEV_COMP_RGB8_EQ,
+    GX_TEV_COMP_RGB8_GT  = 14,
+    GX_TEV_COMP_RGB8_EQ  = 15,
+    GX_TEV_COMP_A8_GT    = GX_TEV_COMP_RGB8_GT,
+    GX_TEV_COMP_A8_EQ    = GX_TEV_COMP_RGB8_EQ,
 } GXTevOp;
 
 static_assert(sizeof(GXTevOp) == 4);
@@ -172,22 +174,22 @@ typedef enum {
 static_assert(sizeof(GXTevBias) == 4);
 
 typedef enum {
-    GX_TEV_KCSEL_8_8 = 0x00,
-    GX_TEV_KCSEL_7_8 = 0x01,
-    GX_TEV_KCSEL_6_8 = 0x02,
-    GX_TEV_KCSEL_5_8 = 0x03,
-    GX_TEV_KCSEL_4_8 = 0x04,
-    GX_TEV_KCSEL_3_8 = 0x05,
-    GX_TEV_KCSEL_2_8 = 0x06,
-    GX_TEV_KCSEL_1_8 = 0x07,
-    GX_TEV_KCSEL_1 = GX_TEV_KCSEL_8_8,
-    GX_TEV_KCSEL_3_4 = GX_TEV_KCSEL_6_8,
-    GX_TEV_KCSEL_1_2 = GX_TEV_KCSEL_4_8,
-    GX_TEV_KCSEL_1_4 = GX_TEV_KCSEL_2_8,
-    GX_TEV_KCSEL_K0 = 0x0C,
-    GX_TEV_KCSEL_K1 = 0x0D,
-    GX_TEV_KCSEL_K2 = 0x0E,
-    GX_TEV_KCSEL_K3 = 0x0F,
+    GX_TEV_KCSEL_8_8  = 0x00,
+    GX_TEV_KCSEL_7_8  = 0x01,
+    GX_TEV_KCSEL_6_8  = 0x02,
+    GX_TEV_KCSEL_5_8  = 0x03,
+    GX_TEV_KCSEL_4_8  = 0x04,
+    GX_TEV_KCSEL_3_8  = 0x05,
+    GX_TEV_KCSEL_2_8  = 0x06,
+    GX_TEV_KCSEL_1_8  = 0x07,
+    GX_TEV_KCSEL_1    = GX_TEV_KCSEL_8_8,
+    GX_TEV_KCSEL_3_4  = GX_TEV_KCSEL_6_8,
+    GX_TEV_KCSEL_1_2  = GX_TEV_KCSEL_4_8,
+    GX_TEV_KCSEL_1_4  = GX_TEV_KCSEL_2_8,
+    GX_TEV_KCSEL_K0   = 0x0C,
+    GX_TEV_KCSEL_K1   = 0x0D,
+    GX_TEV_KCSEL_K2   = 0x0E,
+    GX_TEV_KCSEL_K3   = 0x0F,
     GX_TEV_KCSEL_K0_R = 0x10,
     GX_TEV_KCSEL_K1_R = 0x11,
     GX_TEV_KCSEL_K2_R = 0x12,
@@ -209,18 +211,18 @@ typedef enum {
 static_assert(sizeof(GXTevKColorSel) == 4);
 
 typedef enum {
-    GX_TEV_KASEL_8_8 = 0x00,
-    GX_TEV_KASEL_7_8 = 0x01,
-    GX_TEV_KASEL_6_8 = 0x02,
-    GX_TEV_KASEL_5_8 = 0x03,
-    GX_TEV_KASEL_4_8 = 0x04,
-    GX_TEV_KASEL_3_8 = 0x05,
-    GX_TEV_KASEL_2_8 = 0x06,
-    GX_TEV_KASEL_1_8 = 0x07,
-    GX_TEV_KASEL_1 = GX_TEV_KASEL_8_8,
-    GX_TEV_KASEL_3_4 = GX_TEV_KASEL_6_8,
-    GX_TEV_KASEL_1_2 = GX_TEV_KASEL_4_8,
-    GX_TEV_KASEL_1_4 = GX_TEV_KASEL_2_8,
+    GX_TEV_KASEL_8_8  = 0x00,
+    GX_TEV_KASEL_7_8  = 0x01,
+    GX_TEV_KASEL_6_8  = 0x02,
+    GX_TEV_KASEL_5_8  = 0x03,
+    GX_TEV_KASEL_4_8  = 0x04,
+    GX_TEV_KASEL_3_8  = 0x05,
+    GX_TEV_KASEL_2_8  = 0x06,
+    GX_TEV_KASEL_1_8  = 0x07,
+    GX_TEV_KASEL_1    = GX_TEV_KASEL_8_8,
+    GX_TEV_KASEL_3_4  = GX_TEV_KASEL_6_8,
+    GX_TEV_KASEL_1_2  = GX_TEV_KASEL_4_8,
+    GX_TEV_KASEL_1_4  = GX_TEV_KASEL_2_8,
     GX_TEV_KASEL_K0_R = 0x10,
     GX_TEV_KASEL_K1_R = 0x11,
     GX_TEV_KASEL_K2_R = 0x12,
@@ -267,16 +269,16 @@ static_assert(sizeof(GXCompare) == 4);
 typedef enum {
     GX_FOG_NONE = 0x00,
 
-    GX_FOG_PERSP_LIN = 0x02,
-    GX_FOG_PERSP_EXP = 0x04,
-    GX_FOG_PERSP_EXP2 = 0x05,
-    GX_FOG_PERSP_REVEXP = 0x06,
+    GX_FOG_PERSP_LIN     = 0x02,
+    GX_FOG_PERSP_EXP     = 0x04,
+    GX_FOG_PERSP_EXP2    = 0x05,
+    GX_FOG_PERSP_REVEXP  = 0x06,
     GX_FOG_PERSP_REVEXP2 = 0x07,
 
-    GX_FOG_ORTHO_LIN = 0x0A,
-    GX_FOG_ORTHO_EXP = 0x0C,
-    GX_FOG_ORTHO_EXP2 = 0x0D,
-    GX_FOG_ORTHO_REVEXP = 0x0E,
+    GX_FOG_ORTHO_LIN     = 0x0A,
+    GX_FOG_ORTHO_EXP     = 0x0C,
+    GX_FOG_ORTHO_EXP2    = 0x0D,
+    GX_FOG_ORTHO_REVEXP  = 0x0E,
     GX_FOG_ORTHO_REVEXP2 = 0x0F,
 } GXFogType;
 
@@ -284,7 +286,7 @@ static_assert(sizeof(GXFogType) == 4);
 
 typedef enum {
     GX_PERSPECTIVE,
-    GX_ORTHOGRAPHIC
+    GX_ORTHOGRAPHIC,
 } GXProjectionType;
 
 static_assert(sizeof(GXProjectionType) == 4);
@@ -297,13 +299,13 @@ typedef enum {
 static_assert(sizeof(GXBool) == 4);
 
 typedef enum {
-    GX_POINTS = 0xb8,
-    GX_LINES = 0xa8,
-    GX_LINESTRIP = 0xb0,
-    GX_TRIANGLES = 0x90,
+    GX_POINTS        = 0xb8,
+    GX_LINES         = 0xa8,
+    GX_LINESTRIP     = 0xb0,
+    GX_TRIANGLES     = 0x90,
     GX_TRIANGLESTRIP = 0x98,
-    GX_TRIANGLEFAN = 0xa0,
-    GX_QUADS = 0x80,
+    GX_TRIANGLEFAN   = 0xa0,
+    GX_QUADS         = 0x80,
 } GXPrimitive;
 
 static_assert(sizeof(GXPrimitive) == 4);
@@ -407,38 +409,38 @@ typedef enum {
     GX_TG_TEXCOORD5,
     GX_TG_TEXCOORD6,
     GX_TG_COLOR0,
-    GX_TG_COLOR1
+    GX_TG_COLOR1,
 } GXTexGenSrc;
 
 static_assert(sizeof(GXTexGenSrc) == 4);
 
 typedef enum {
-    GX_TEXMTX0 = 30,
-    GX_TEXMTX1 = 33,
-    GX_TEXMTX2 = 36,
-    GX_TEXMTX3 = 39,
-    GX_TEXMTX4 = 42,
-    GX_TEXMTX5 = 45,
-    GX_TEXMTX6 = 48,
-    GX_TEXMTX7 = 51,
-    GX_TEXMTX8 = 54,
-    GX_TEXMTX9 = 57,
+    GX_TEXMTX0  = 30,
+    GX_TEXMTX1  = 33,
+    GX_TEXMTX2  = 36,
+    GX_TEXMTX3  = 39,
+    GX_TEXMTX4  = 42,
+    GX_TEXMTX5  = 45,
+    GX_TEXMTX6  = 48,
+    GX_TEXMTX7  = 51,
+    GX_TEXMTX8  = 54,
+    GX_TEXMTX9  = 57,
     GX_IDENTITY = 60,
 } GXTexMtx;
 
 static_assert(sizeof(GXTexMtx) == 4);
 
 typedef enum {
-    GX_PTTEXMTX0 = 64,
-    GX_PTTEXMTX1 = 67,
-    GX_PTTEXMTX2 = 70,
-    GX_PTTEXMTX3 = 73,
-    GX_PTTEXMTX4 = 76,
-    GX_PTTEXMTX5 = 79,
-    GX_PTTEXMTX6 = 82,
-    GX_PTTEXMTX7 = 85,
-    GX_PTTEXMTX8 = 88,
-    GX_PTTEXMTX9 = 91,
+    GX_PTTEXMTX0  = 64,
+    GX_PTTEXMTX1  = 67,
+    GX_PTTEXMTX2  = 70,
+    GX_PTTEXMTX3  = 73,
+    GX_PTTEXMTX4  = 76,
+    GX_PTTEXMTX5  = 79,
+    GX_PTTEXMTX6  = 82,
+    GX_PTTEXMTX7  = 85,
+    GX_PTTEXMTX8  = 88,
+    GX_PTTEXMTX9  = 91,
     GX_PTTEXMTX10 = 94,
     GX_PTTEXMTX11 = 97,
     GX_PTTEXMTX12 = 100,
@@ -455,31 +457,31 @@ typedef enum {
 static_assert(sizeof(GXPTTexMtx) == 4);
 
 typedef enum {
-    GX_POS_XY = 0,
-    GX_POS_XYZ = 1,
-    GX_NRM_XYZ = 0,
-    GX_NRM_NBT = 1,
+    GX_POS_XY   = 0,
+    GX_POS_XYZ  = 1,
+    GX_NRM_XYZ  = 0,
+    GX_NRM_NBT  = 1,
     GX_NRM_NBT3 = 2,
-    GX_CLR_RGB = 0,
+    GX_CLR_RGB  = 0,
     GX_CLR_RGBA = 1,
-    GX_TEX_S = 0,
-    GX_TEX_ST = 1,
+    GX_TEX_S    = 0,
+    GX_TEX_ST   = 1,
 } GXCompCnt;
 
 static_assert(sizeof(GXCompCnt) == 4);
 
 typedef enum {
-    GX_U8 = 0,
-    GX_S8 = 1,
-    GX_U16 = 2,
-    GX_S16 = 3,
-    GX_F32 = 4,
+    GX_U8     = 0,
+    GX_S8     = 1,
+    GX_U16    = 2,
+    GX_S16    = 3,
+    GX_F32    = 4,
     GX_RGB565 = 0,
-    GX_RGB8 = 1,
-    GX_RGBX8 = 2,
-    GX_RGBA4 = 3,
-    GX_RGBA6 = 4,
-    GX_RGBA8 = 5,
+    GX_RGB8   = 1,
+    GX_RGBX8  = 2,
+    GX_RGBA4  = 3,
+    GX_RGBA6  = 4,
+    GX_RGBA8  = 5,
 } GXCompType;
 
 static_assert(sizeof(GXCompType) == 4);
@@ -576,7 +578,7 @@ typedef enum {
     GX_BL_INVSRCALPHA,
     GX_BL_DSTALPHA,
     GX_BL_INVDSTALPHA,
-    GX_BL_DSTCLR = GX_BL_SRCCLR,
+    GX_BL_DSTCLR    = GX_BL_SRCCLR,
     GX_BL_INVDSTCLR = GX_BL_INVSRCCLR,
 } GXBlendFactor;
 
@@ -626,217 +628,176 @@ typedef struct {
     FILL(0x0, 0x20);
 } GXTexObj;
 
-IMPORT(0x8007C894) //
 void GXInit(void* data, u32 dataSize);
 
-IMPORT(0x8007E068) //
 void GXSetVtxDesc(u32 param_1, u32 param_2);
 
-IMPORT(0x8007E4A8) //
 void GXClearVtxDesc();
 
-IMPORT(0x8007E4DC) //
-void GXSetVtxAttrFmt(
-    GXVtxFmt vtxfmt, GXAttr attr, GXCompCnt cnt, GXCompType type, u8 frac
-);
+void GXSetVtxAttrFmt(GXVtxFmt vtxfmt, GXAttr attr, GXCompCnt cnt, GXCompType type, u8 frac);
 
-IMPORT(0x8007EB38) //
 void GXSetNumTexGens(u32 num);
 
-IMPORT(0x8007E900) //
 void GXInvalidateVtxCache();
 
-IMPORT(0x8007E910) //
 void GXSetTexCoordGen2(
-    GXTexCoordID dst_coord, GXTexGenType func, GXTexGenSrc src_param, u32 mtx,
-    GXBool normalize, u32 postmtx
+    GXTexCoordID dst_coord, GXTexGenType func, GXTexGenSrc src_param, u32 mtx, GXBool normalize,
+    u32 postmtx
 );
 
-IMPORT(0x8007EF4C) //
 void GXDrawDone();
 
-IMPORT(0x8007F568) //
 void GXBegin(u32 param_1, u32 formatIndex, u32 param_3);
 
 #define GXEnd() (void) 0
 
-IMPORT(0x8007F6B4) //
 void GXSetLineWidth(u32 param_1, u32 param_2);
 
-IMPORT(0x8007F6E8) //
 void GXSetPointSize(u32 param_1, u32 param_2);
 
-IMPORT(0x8007F758) //
 void GXSetCullMode(u32 param_1);
 
-IMPORT(0x8007F884) //
 float GXGetYScaleFactor(u16 efbHeight, u16 xfbHeight);
 
-IMPORT(0x8007F7D8) //
 void GXSetDispCopySrc(u32 param_1, u32 param_2, u16 fbWidth, u16 efbHeight);
 
-IMPORT(0x8007F818) //
 void GXSetDispCopyDst(u16 fbWidth, u16 xfbLines);
 
-IMPORT(0x8007FAB4) //
 u16 GXSetDispCopyYScale(float factor);
 
-IMPORT(0x8007FB80) //
 void GXSetCopyClear(GXColor color, u32 z);
 
-IMPORT(0x8007FBF8) //
 void GXSetCopyFilter(u8 aa, u8* sample, u32 param_3, u8* vertFilter);
 
-IMPORT(0x8007FDF0) //
 void GXCopyDisp(void* xfb, u32 param_2);
 
-IMPORT(0x80080114) //
 void GXSetNumChans(u32 num);
 
-IMPORT(0x80080138) //
 void GXSetChanCtrl(
-    GXChannelID chan, GXBool enable, GXColorSrc amb_src, GXColorSrc mat_src,
-    u32 light_mask, GXDiffuseFn diff_fn, GXAttnFn attn_fn
+    GXChannelID chan, GXBool enable, GXColorSrc amb_src, GXColorSrc mat_src, u32 light_mask,
+    GXDiffuseFn diff_fn, GXAttnFn attn_fn
 );
 
-IMPORT(0x800801DC) //
 void GXInitTexObj(
-    GXTexObj* obj, void* image, u16 width, u16 height, int format, int wrapS,
-    int wrapT, bool mipmap
+    GXTexObj* obj, void* image, u16 width, u16 height, int format, int wrapS, int wrapT, bool mipmap
 );
 
-IMPORT(0x80080718) //
 void GXLoadTexObj(GXTexObj* obj, int texMapID);
 
-IMPORT(0x800808FC) //
 void GXInvalidateTexAll();
 
-IMPORT(0x80081244) //
 void GXSetNumIndStages(u32 num);
 
-IMPORT(0x80081264) //
 void GXSetTevDirect(GXTevStageID stage);
 
-IMPORT(0x80081304) //
 void GXSetTevOp(GXTevStageID id, GXTevMode mode);
 
-IMPORT(0x80081398) //
 void GXSetTevColorIn(
-    GXTevStageID stage, GXTevColorArg a, GXTevColorArg b, GXTevColorArg c,
-    GXTevColorArg d
+    GXTevStageID stage, GXTevColorArg a, GXTevColorArg b, GXTevColorArg c, GXTevColorArg d
 );
 
-IMPORT(0x800813D8) //
 void GXSetTevAlphaIn(
-    GXTevStageID stage, GXTevAlphaArg a, GXTevAlphaArg b, GXTevAlphaArg c,
-    GXTevAlphaArg d
+    GXTevStageID stage, GXTevAlphaArg a, GXTevAlphaArg b, GXTevAlphaArg c, GXTevAlphaArg d
 );
 
-IMPORT(0x80081418) //
 void GXSetTevColorOp(
-    GXTevStageID stage, GXTevOp op, GXTevBias bias, GXTevScale scale,
-    GXBool clamp, GXTevRegID out_reg
+    GXTevStageID stage, GXTevOp op, GXTevBias bias, GXTevScale scale, GXBool clamp,
+    GXTevRegID out_reg
 );
 
-IMPORT(0x80081470) //
 void GXSetTevAlphaOp(
-    GXTevStageID stage, GXTevOp op, GXTevBias bias, GXTevScale scale,
-    GXBool clamp, GXTevRegID out_reg
+    GXTevStageID stage, GXTevOp op, GXTevBias bias, GXTevScale scale, GXBool clamp,
+    GXTevRegID out_reg
 );
 
-IMPORT(0x80081804) //
-void GXSetTevOrder(
-    GXTevStageID stage, GXTexCoordID coord, GXTexMapID map, GXChannelID color
-);
+void GXSetTevOrder(GXTevStageID stage, GXTexCoordID coord, GXTexMapID map, GXChannelID color);
 
-IMPORT(0x80081960) //
 void GXSetNumTevStages(u32 num);
 
-IMPORT(0x80081D24) //
 void GXSetColorUpdate(u32 param_1);
 
-IMPORT(0x80081D50) //
 void GXSetAlphaUpdate(u32 param_1);
 
-IMPORT(0x80081D7C) //
 void GXSetZMode(u32 param_1, u32 param_2, u32 param_3);
 
-IMPORT(0x80081DE0) //
 void GXSetPixelFmt(u32 param_1, u32 param_2);
 
-IMPORT(0x80081FCC) //
 void GXSetProjection(float mtx[4][4], u32 param_2);
 
-IMPORT(0x8008207C) //
 void GXLoadPosMtxImm(float mtx[3][4], u32 param_2);
 
-IMPORT(0x80082124) //
 void GXSetCurrentMtx(u32 param_1);
 
-IMPORT(0x80082288) //
 void GXSetViewport(
-    float param_1, float param_2, float param_3, float param_4, float param_5,
-    float param_6
+    float param_1, float param_2, float param_3, float param_4, float param_5, float param_6
 );
 
-IMPORT(0x800822D4) //
 void GXSetScissor(u32 left, u32 top, u32 right, u32 bottom);
 
 extern volatile union _WGPIPE {
-    char c;
+    char  c;
     short s;
-    int i;
+    int   i;
     void* p;
     float f;
 } WGPIPE;
 
-static void GXPosition2f32(f32 x, f32 y)
-{
+inline void GXPosition2f32(
+    f32 x, f32 y
+) {
     WGPIPE.f = x;
     WGPIPE.f = y;
 }
 
-static void GXPosition3f32(f32 x, f32 y, f32 z)
-{
+inline void GXPosition3f32(
+    f32 x, f32 y, f32 z
+) {
     WGPIPE.f = x;
     WGPIPE.f = y;
     WGPIPE.f = z;
 }
 
-static void GXColor1u32(u32 c)
-{
+inline void GXColor1u32(
+    u32 c
+) {
     WGPIPE.i = c;
 }
 
-static void GXTexCoord2u16(u16 c1, u16 c2)
-{
+inline void GXTexCoord2u16(
+    u16 c1, u16 c2
+) {
     WGPIPE.s = c1;
     WGPIPE.s = c2;
 }
 
-static void GXTexCoord2f32(f32 c1, f32 c2)
-{
+inline void GXTexCoord2f32(
+    f32 c1, f32 c2
+) {
     WGPIPE.f = c1;
     WGPIPE.f = c2;
 }
 
-static void GXCmd1u8(u8 uc)
-{
+inline void GXCmd1u8(
+    u8 uc
+) {
     WGPIPE.c = uc;
 }
 
-static void GXCmd1u16(u16 us)
-{
+inline void GXCmd1u16(
+    u16 us
+) {
     WGPIPE.s = us;
 }
 
-static void GXCmd1u32(u32 ul)
-{
+inline void GXCmd1u32(
+    u32 ul
+) {
     WGPIPE.i = ul;
 }
 
-#define SetGQR(_GQR, _VALUE)                                                   \
-    do {                                                                       \
-        u32 __value = _VALUE;                                                  \
-        asm("mtspr 0x390 + " #_GQR ", %0" ::"r"(__value));                     \
+#define SetGQR(_GQR, _VALUE) \
+    do { \
+        u32 __value = _VALUE; \
+        asm("mtspr 0x390 + " #_GQR ", %0" ::"r"(__value)); \
     } while (0)
+}
