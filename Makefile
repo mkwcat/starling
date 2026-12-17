@@ -232,7 +232,7 @@ $(DATA_LOADER): $(DATA_LOADER).d/ios_module.elf \
                 $(DATA_LOADER).d/ios_loader.bin
 	@rm -rf $@
 	@echo Packing: $(notdir $@)
-	$(PYTHON) $(WUJ5) encode $(DATA_LOADER).d
+	@$(PYTHON) $(WUJ5) encode $(DATA_LOADER).d
 
 $(DATA_LOADER).o: $(DATA_LOADER) $(INCBIN)
 	@echo PPC: $(notdir $(DATA_LOADER).o)

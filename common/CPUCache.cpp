@@ -16,7 +16,7 @@ void DCStore(
          address != end; address += 0x20) {
         __dcbst(address);
     }
-    asm("sync");
+    asm volatile("sync");
 }
 
 void DCFlush(
@@ -27,7 +27,7 @@ void DCFlush(
          address != end; address += 0x20) {
         __dcbf(address);
     }
-    asm("sync");
+    asm volatile("sync");
 }
 
 void DCInvalidate(
@@ -47,9 +47,9 @@ void ICInvalidate(
                      end     = address + AlignUp(size, 32);
          address != end; address += 0x20) {
         __icbi(address);
-        address += 0x20;
     }
-    asm("sync; isync");
+    asm volatile("sync");
+    asm volatile("isync");
 }
 
 void FlushEntireCache(

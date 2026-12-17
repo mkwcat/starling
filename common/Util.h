@@ -258,7 +258,7 @@ template <class T, std::endian Endian = std::endian::native>
 std::type_identity_t<T> ImmRead(
     std::size_t address, std::size_t offset = 0
 ) noexcept {
-    return SwapTo<Endian>(*reinterpret_cast<const T*>(address + offset));
+    return SwapTo<Endian>(*reinterpret_cast<const volatile T*>(address + offset));
 }
 
 template <class T, std::endian Endian = std::endian::native>
@@ -272,14 +272,14 @@ template <class T, std::endian Endian = std::endian::native>
 void ImmWrite(
     std::size_t address, const std::type_identity_t<T>& value
 ) noexcept {
-    *reinterpret_cast<T*>(address) = SwapTo<Endian>(value);
+    *reinterpret_cast<volatile T*>(address) = SwapTo<Endian>(value);
 }
 
 template <class T, std::endian Endian = std::endian::native>
 void ImmWrite(
     std::size_t address, std::size_t offset, const std::type_identity_t<T>& value
 ) noexcept {
-    *reinterpret_cast<T*>(address + offset) = SwapTo<Endian>(value);
+    *reinterpret_cast<volatile T*>(address + offset) = SwapTo<Endian>(value);
 }
 
 template <class T, std::endian Endian = std::endian::native>
